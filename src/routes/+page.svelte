@@ -33,7 +33,7 @@
 </div>
 
 <style>
-  :global(:root) { --bg: #0f0d24; --panel: #17142e; --text: #f2f2f7; --muted: #8b89a8; --accent: #7b5bf5; }
+  :global(:root) { --bg: #0a1819; --panel: #102426; --text: #f2f2f7; --muted: #7fa3a0; --accent: #14b8a6; }
   :global(body) { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, 'Segoe UI', sans-serif; }
   .app { display: flex; height: 100vh; }
   aside { width: 76px; background: var(--panel); display: flex; flex-direction: column; align-items: center; gap: 14px; padding-top: 18px; border-right: 1px solid #ffffff10; }

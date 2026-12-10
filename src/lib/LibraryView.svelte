@@ -3,7 +3,8 @@
   import { flip } from 'svelte/animate';
   import Chips from './Chips.svelte';
   import GameCard from './GameCard.svelte';
-  import { sortGames, matchesInstall, storeName, ago, formatPlaytime, formatBytes, type Game, type LibrarySort, type InstallFilter, type Store } from './games';
+  import Row from './Row.svelte';
+  import { sortGames, matchesInstall, playedAgo, storeName, ago, formatPlaytime, formatBytes, type Game, type LibrarySort, type InstallFilter, type Store } from './games';
   import { dur, ease, rise, stagger } from './motion';
 
   // Every game as a grid: search, store filter and sorting.
@@ -62,6 +63,25 @@
     )
   );
 
+  // Rows (moved here from Home) show while browsing; a search or filter goes straight to the grid.
+  const browsing = $derived(!query.trim() && filter === 'all');
+  const recent = $derived(
+    games
+      .filter((g) => g.installed && g.lastPlayed)
+      .sort((a, b) => b.lastPlayed! - a.lastPlayed!)
+      .slice(0, 10)
+  );
+  const mostPlayed = $derived(
+    games
+      .filter((g) => g.playtimeMinutes)
+      .sort((a, b) => b.playtimeMinutes! - a.playtimeMinutes!)
+      .slice(0, 10)
+  );
+  function seeAll(by: LibrarySort) {
+    sort = by;
+    install = 'all';
+  }
+
   // The meta line follows the sort, so the order is explained under each card.
   const meta = (g: Game) => {
     switch (sort) {
@@ -79,7 +99,13 @@
   };
 </script>
 
-<div class="toolbar" in:fly|global={rise()}>
+{#if browsing}
+  <Row title="Last Played" games={recent} wide order={0} onAll={() => seeAll('recent')} meta={(g) => playedAgo(g.lastPlayed)} />
+  <Row title="Most Played" games={mostPlayed} order={1} onAll={() => seeAll('playtime')} meta={(g) => `${formatPlaytime(g.playtimeMinutes)} played`} />
+  <h2 class="all-title" in:fly|global={rise(stagger(6))}>All games</h2>
+{/if}
+
+<div class="toolbar" in:fly|global={rise(browsing ? stagger(7) : 0)}>
   <div class="group">
     <Chips options={filters} bind:value={filter} label="Filter by store" />
     {#if hasUninstalled}
@@ -120,6 +146,12 @@
 {/if}
 
 <style>
+  .all-title {
+    margin: 0 0 var(--space-2);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: var(--tracking-tight);
+  }
   .toolbar {
     display: flex;
     flex-wrap: wrap;

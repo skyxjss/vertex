@@ -5,18 +5,23 @@
   import { loadSystemInfo, loadUsage, formatUptime, type SystemInfo, type Usage } from './system';
   import { dur, ease, rise, stagger } from './motion';
 
-  let { games, loading }: { games: Game[]; loading: boolean } = $props();
+  // show: 'hardware' (Settings) or 'games' (Activity).
+  let { games = [], loading = false, show }: { games?: Game[]; loading?: boolean; show: 'hardware' | 'games' } = $props();
 
   let info = $state<SystemInfo>();
   let infoError = $state('');
   let usage = $state<Usage>();
 
-  loadSystemInfo()
-    .then((i) => (info = i))
-    .catch((e) => (infoError = String(e)));
-
-  // Live-Auslastung, solange der Tab offen ist.
   $effect(() => {
+    if (show !== 'hardware') return;
+    loadSystemInfo()
+      .then((i) => (info = i))
+      .catch((e) => (infoError = String(e)));
+  });
+
+  // Live-Auslastung, solange die Hardware sichtbar ist.
+  $effect(() => {
+    if (show !== 'hardware') return;
     let alive = true;
     const tick = () => loadUsage().then((u) => alive && (usage = u)).catch(() => {});
     tick();
@@ -79,6 +84,7 @@
   ];
 </script>
 
+{#if show === 'hardware'}
 <!-- Hardware -->
 <section in:fly|global={rise(stagger(0))}>
   <h2>Hardware</h2>
@@ -160,6 +166,9 @@
   </section>
 {/if}
 
+{/if}
+
+{#if show === 'games'}
 <!-- Game data -->
 <section in:fly|global={rise(stagger(6))}>
   <h2>Game data</h2>
@@ -218,6 +227,7 @@
     <p class="note">Spielzeit und „zuletzt gespielt“ liefert bisher nur Steam.</p>
   {/if}
 </section>
+{/if}
 
 <style>
   section {

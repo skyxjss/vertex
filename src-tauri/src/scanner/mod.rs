@@ -35,6 +35,8 @@ pub struct Game {
     pub cover: Option<String>,
     pub header: Option<String>,
     pub hero: Option<String>,
+    pub logo: Option<String>,
+    pub icon: Option<String>,
 }
 
 /// Ergänzt die Bild-URLs von Steam-Spielen aus appcache/appinfo.vdf.
@@ -53,6 +55,8 @@ pub fn add_steam_art(games: &mut [Game]) {
         g.cover = g.cover.take().or_else(|| m.cover.clone());
         g.header = g.header.take().or_else(|| m.header.clone());
         g.hero = g.hero.take().or_else(|| m.hero.clone());
+        g.logo = g.logo.take().or_else(|| m.logo.clone());
+        g.icon = g.icon.take().or_else(|| m.icon.clone());
     }
 }
 

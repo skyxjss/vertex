@@ -105,6 +105,25 @@ async fn steam_owned(app: AppHandle) -> Result<SteamLibrary, String> {
     .map_err(|e| e.to_string())?
 }
 
+/// Startet ein Spiel über seinen Launcher (Steam oder Epic).
+#[tauri::command]
+fn launch_game(app: AppHandle, id: String) -> Result<(), String> {
+    let url = if let Some(appid) = id.strip_prefix("steam:") {
+        if appid.is_empty() || !appid.chars().all(|c| c.is_ascii_digit()) {
+            return Err("Ungültige App-ID.".into());
+        }
+        format!("steam://rungameid/{appid}")
+    } else if let Some(name) = id.strip_prefix("epic:") {
+        if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')) {
+            return Err("Ungültige Epic-App.".into());
+        }
+        format!("com.epicgames.launcher://apps/{name}?action=launch&silent=true")
+    } else {
+        return Err("Unbekannter Store.".into());
+    };
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
 /// Öffnet den Installationsdialog von Steam für ein Spiel.
 #[tauri::command]
 fn steam_install(app: AppHandle, app_id: String) -> Result<(), String> {
@@ -129,7 +148,8 @@ pub fn run() {
             get_settings,
             save_steam_settings,
             steam_owned,
-            steam_install
+            steam_install,
+            launch_game
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

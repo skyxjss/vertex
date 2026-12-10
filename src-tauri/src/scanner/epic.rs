@@ -59,5 +59,7 @@ fn parse_item(path: &Path) -> Option<Game> {
         cover: None,
         header: None,
         hero: None,
+        logo: None,
+        icon: None,
     })
 }

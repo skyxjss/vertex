@@ -1,60 +1,91 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { fade } from 'svelte/transition';
   import HomeView from '$lib/HomeView.svelte';
   import LibraryView from '$lib/LibraryView.svelte';
-  import Sidebar, { type View } from '$lib/Sidebar.svelte';
-  import SystemView from '$lib/SystemView.svelte';
+  import ActivityView from '$lib/ActivityView.svelte';
   import SettingsView from '$lib/SettingsView.svelte';
-  import Profile from '$lib/Profile.svelte';
+  import SystemView from '$lib/SystemView.svelte';
+  import Sidebar, { type View } from '$lib/Sidebar.svelte';
+  import TopBar from '$lib/TopBar.svelte';
   import { loadGames, loadOwned, mergeLibrary, matchesInstall, type Game, type InstallFilter, type LibrarySort, type Store } from '$lib/games';
+  import { getSettings, steamAccounts } from '$lib/settings';
   import { dur, ease } from '$lib/motion';
 
-  // Installed games from the scanner; the Steam library (owned) is added in the library view.
+  // Installed games from the scanner, plus the Steam library (owned, maybe not installed).
   let games = $state<Game[]>([]);
   let loading = $state(true);
   let error = $state('');
-  loadGames()
-    .then((g) => (games = g))
-    .catch((e) => (error = String(e)))
-    .finally(() => (loading = false));
-
   let owned = $state<Game[]>([]);
   let ownedSource = $state<'api' | 'local'>('local');
   let ownedError = $state('');
-  function reloadOwned() {
-    ownedError = '';
-    loadOwned()
-      .then((o) => {
-        owned = o.games;
-        ownedSource = o.source;
-      })
-      .catch((e) => {
-        owned = [];
-        ownedError = String(e);
-      });
-  }
-  reloadOwned();
   const library = $derived(mergeLibrary(games, owned));
+
+  async function loadInstalled() {
+    try {
+      games = await loadGames();
+      error = '';
+    } catch (e) {
+      error = String(e);
+    } finally {
+      loading = false;
+    }
+  }
+  async function reloadOwned() {
+    ownedError = '';
+    try {
+      const o = await loadOwned();
+      owned = o.games;
+      ownedSource = o.source;
+    } catch (e) {
+      owned = [];
+      ownedError = String(e);
+    }
+  }
+
+  // Steam account shown in the top bar.
+  let accountName = $state('Player');
+  async function loadAccount() {
+    const [s, accounts] = await Promise.all([getSettings(), steamAccounts()]);
+    const a = accounts.find((x) => x.steamId === s.steamId) ?? accounts[0];
+    accountName = a?.persona || 'Player';
+  }
+
+  let refreshing = $state(false);
+  async function refresh() {
+    if (refreshing) return;
+    refreshing = true;
+    await Promise.all([loadInstalled(), reloadOwned(), loadAccount().catch(() => {})]);
+    refreshing = false;
+  }
+  loadInstalled();
+  reloadOwned();
+  loadAccount().catch(() => {});
 
   // Render after mount so the page-load entrance transitions play.
   let ready = $state(false);
   onMount(() => (ready = true));
 
+  let view = $state<View>('home');
   let query = $state('');
   let filter = $state<'all' | Store>('all');
   let sort = $state<LibrarySort>('name');
   let install = $state<InstallFilter>('all');
-  let view = $state<View>('home');
   let searchEl = $state<HTMLInputElement>();
   let mainEl = $state<HTMLElement>();
 
-  const titles: Record<View, [string, string?]> = {
-    home: ['Home'],
-    library: ['Library'],
-    system: ['System', 'Hardware and game data'],
-    downloads: ['Downloads', 'Coming soon'],
-    settings: ['Settings']
+  // Home hero: recently played games (top bar pill); fall back to installed games.
+  const recentGames = $derived.by(() => {
+    const played = library.filter((g) => g.lastPlayed).sort((a, b) => b.lastPlayed! - a.lastPlayed!);
+    return (played.length ? played : games).slice(0, 6);
+  });
+  let heroId = $state<string>();
+  const hero = $derived(recentGames.find((g) => g.id === heroId) ?? recentGames[0]);
+
+  const titles: Record<Exclude<View, 'home'>, string> = {
+    library: 'Library',
+    activity: 'Activity',
+    settings: 'Settings'
   };
 
   // Each view starts at the top; the search only applies to the library.
@@ -75,17 +106,11 @@
     ).length
   );
 
-  function openLibrary(by?: LibrarySort) {
-    if (by) {
-      sort = by;
-      filter = 'all';
-    }
-    view = 'library';
-  }
-
-  function onKey(e: KeyboardEvent) {
+  async function onKey(e: KeyboardEvent) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
+      view = 'library';
+      await tick();
       searchEl?.focus();
       searchEl?.select();
     } else if (e.key === 'Escape' && document.activeElement === searchEl) {
@@ -98,59 +123,76 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="app">
-  <Sidebar bind:active={view} />
+  {#if view !== 'home'}<div class="shade" aria-hidden="true"></div>{/if}
 
-  <main class="scroll" bind:this={mainEl}>
+  <TopBar
+    recent={view === 'home' ? recentGames : []}
+    selected={hero?.id}
+    onSelect={(g) => (heroId = g.id)}
+    {refreshing}
+    onRefresh={refresh}
+    name={accountName}
+    status="Offline"
+    onSettings={() => (view = 'settings')}
+  />
+  <Sidebar bind:active={view} {refreshing} onRefresh={refresh} />
+
+  <main class="scroll" class:home={view === 'home'} bind:this={mainEl}>
     {#if ready}
-      <header class="top" in:fade|global={{ duration: dur.slow(), easing: ease }}>
-        <div>
-          <h1>{titles[view][0]}</h1>
-          <p class="sub">
-            {#if titles[view][1]}{titles[view][1]}
-            {:else if loading}Scanning installed games…
-            {:else if view === 'library' && shownCount !== library.length}{shownCount} of {library.length} games
-            {:else if view === 'library' && library.length > games.length}{games.length} installed · {library.length} in library
-            {:else if view === 'settings'}Steam library and more
-            {:else}{games.length} games installed{/if}
-          </p>
-        </div>
-        <label class="search">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-          <input bind:this={searchEl} type="search" aria-label="Search games" placeholder="Search games" bind:value={query}
-            oninput={() => {
-              // Search lives in the library.
-              if (view !== 'library') view = 'library';
-            }}
-          />
-          <kbd>Ctrl K</kbd>
-        </label>
-        <div class="account">
-          <Profile />
-        </div>
-      </header>
-
       {#key view}
         <div class="view" in:fade={{ duration: dur.base(), easing: ease }}>
           {#if view === 'home'}
-            <HomeView {games} {loading} {error} onAll={openLibrary} />
-          {:else if view === 'library'}
-            <LibraryView
-              games={library}
-              {query}
-              {loading}
-              {error}
-              partial={ownedSource === 'local'}
-              onSettings={() => (view = 'settings')}
-              bind:filter
-              bind:sort
-              bind:install
-            />
-          {:else if view === 'system'}
-            <SystemView {games} {loading} />
-          {:else if view === 'settings'}
-            <SettingsView onSteamChange={reloadOwned} ownedCount={owned.length} {ownedSource} {ownedError} />
+            <HomeView game={hero} {loading} {error} onLibrary={() => (view = 'library')} />
           {:else}
-            <p class="empty">{titles[view][0]} gibt es noch nicht.</p>
+            <header class="head">
+              <div>
+                <h1>{titles[view]}</h1>
+                <p class="sub">
+                  {#if loading}Scanning installed games…
+                  {:else if view === 'library' && shownCount !== library.length}{shownCount} of {library.length} games
+                  {:else if view === 'library' && library.length > games.length}{games.length} installed · {library.length} in library
+                  {:else if view === 'activity'}What you played and what is installed
+                  {:else if view === 'settings'}Steam library and hardware
+                  {:else}{games.length} games installed{/if}
+                </p>
+              </div>
+              {#if view === 'library'}
+                <label class="search">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+                  <input bind:this={searchEl} type="search" aria-label="Search games" placeholder="Search games" bind:value={query} />
+                  <kbd>Ctrl K</kbd>
+                </label>
+              {/if}
+            </header>
+
+            {#if view === 'library'}
+              <LibraryView
+                games={library}
+                {query}
+                {loading}
+                {error}
+                partial={ownedSource === 'local'}
+                onSettings={() => (view = 'settings')}
+                bind:filter
+                bind:sort
+                bind:install
+              />
+            {:else if view === 'activity'}
+              <ActivityView {library} installed={games} {loading} />
+            {:else}
+              <SettingsView
+                onSteamChange={() => {
+                  reloadOwned();
+                  loadAccount().catch(() => {});
+                }}
+                ownedCount={owned.length}
+                {ownedSource}
+                {ownedError}
+              />
+              <div class="hardware">
+                <SystemView show="hardware" {games} />
+              </div>
+            {/if}
           {/if}
         </div>
       {/key}
@@ -160,30 +202,48 @@
 
 <style>
   .app {
-    display: flex;
+    position: relative;
     height: 100vh;
     overflow: hidden;
   }
 
   main {
-    flex: 1;
-    min-width: 0;
+    position: relative;
+    z-index: 1;
+    height: 100%;
     overflow-y: auto;
-    padding: var(--space-5) var(--space-6) var(--space-8);
+    padding: calc(var(--topbar-h) + var(--space-3)) var(--space-6) var(--space-8) calc(var(--content-left) + var(--space-3));
     box-sizing: border-box;
   }
+  /* Home: the hero fills the window, content sits left-center. */
+  main.home {
+    overflow: hidden;
+    padding: var(--topbar-h) var(--space-6) 0 calc(var(--content-left) + var(--space-5));
+  }
+  .view {
+    min-height: 100%;
+  }
+  main.home .view {
+    height: 100%;
+  }
+  /* Content scrolls under the floating top bar: fade it out there. */
+  .shade {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: calc(var(--topbar-h) + var(--space-2));
+    background: linear-gradient(180deg, var(--bg) 55%, transparent);
+    z-index: 2;
+    pointer-events: none;
+  }
 
-  /* Header */
-  /* Title | centered search | account */
-  .top {
-    display: grid;
-    grid-template-columns: 1fr minmax(0, 440px) 1fr;
-    align-items: center;
+  .head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
     gap: var(--space-3);
     margin-bottom: var(--space-4);
-  }
-  .account {
-    justify-self: end;
   }
   h1 {
     margin: 0;
@@ -202,7 +262,8 @@
     display: flex;
     align-items: center;
     gap: var(--space-1);
-    width: 100%;
+    width: 360px;
+    max-width: 50%;
     height: 40px;
     padding: 0 var(--space-1) 0 var(--space-2);
     box-sizing: border-box;
@@ -250,10 +311,8 @@
     padding: 2px 6px;
   }
 
-  .empty {
-    margin-top: var(--space-8);
-    text-align: center;
-    font-size: 14px;
-    color: var(--text-2);
+  .hardware {
+    margin-top: var(--space-5);
   }
+
 </style>

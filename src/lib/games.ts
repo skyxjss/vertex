@@ -14,6 +14,8 @@ export interface Game {
   cover?: string;
   header?: string;
   hero?: string;
+  logo?: string;
+  icon?: string;
   sizeBytes?: number;
   lastPlayed?: number; // unix seconds, nur Steam
   playtimeMinutes?: number; // nur Steam
@@ -30,6 +32,9 @@ const steamImage = (g: Game, file: string) => {
 export const coverUrl = (g: Game) => g.cover ?? steamImage(g, 'library_600x900.jpg');
 export const wideUrl = (g: Game) => g.header ?? steamImage(g, 'header.jpg');
 export const heroUrl = (g: Game) => g.hero ?? steamImage(g, 'library_hero.jpg');
+export const logoUrl = (g: Game) => g.logo ?? steamImage(g, 'logo.png');
+/** Small round icon; without a Steam icon the cover is cropped instead. */
+export const iconUrl = (g: Game) => g.icon ?? coverUrl(g);
 export const storeName = (s: Store) => (s === 'steam' ? 'Steam' : 'Epic Games');
 
 export const ago = (ts?: number) => {
@@ -39,6 +44,20 @@ export const ago = (ts?: number) => {
   if (h < 24) return `${h} hour${h > 1 ? 's' : ''} ago`;
   const d = Math.floor(h / 24);
   return d === 1 ? 'Yesterday' : `${d} days ago`;
+};
+
+/** "Played today", "Played yesterday", "Played 3 days ago" … */
+export const playedAgo = (ts?: number) => {
+  if (!ts) return '';
+  const day = (t: number) => Math.floor((t - new Date().getTimezoneOffset() * 60) / 86400);
+  const days = day(Date.now() / 1000) - day(ts);
+  if (days <= 0) return 'Played today';
+  if (days === 1) return 'Played yesterday';
+  if (days < 30) return `Played ${days} days ago`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `Played ${months} month${months > 1 ? 's' : ''} ago`;
+  const years = Math.floor(days / 365);
+  return `Played ${years} year${years > 1 ? 's' : ''} ago`;
 };
 
 export const formatBytes = (b?: number) => {
@@ -124,6 +143,10 @@ export function mergeLibrary(installed: Game[], owned: Game[]): Game[] {
   const have = new Set(installed.map((g) => g.id));
   return [...merged, ...owned.filter((g) => !have.has(g.id))];
 }
+
+/** Startet ein installiertes Spiel über Steam bzw. Epic; nicht installierte öffnen den Installationsdialog. */
+export const launchGame = (g: Game) =>
+  !g.installed ? installGame(g) : isTauri() ? invoke('launch_game', { id: g.id }) : Promise.resolve();
 
 /** Öffnet den Installationsdialog von Steam. */
 export const installGame = (g: Game) =>

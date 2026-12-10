@@ -1,26 +1,26 @@
 <script lang="ts" module>
-  export type View = 'home' | 'library' | 'system' | 'downloads' | 'settings';
+  export type View = 'home' | 'library' | 'activity' | 'settings';
 </script>
 
 <script lang="ts">
-  let { active = $bindable('home') }: { active?: View } = $props();
+  // Floating nav rail: a slim glass pill, vertically centered on the left edge.
+  let {
+    active = $bindable('home'),
+    refreshing = false,
+    onRefresh
+  }: { active?: View; refreshing?: boolean; onRefresh: () => void } = $props();
 
   const items: [View, string, string][] = [
     ['home', 'Home', 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10'],
     ['library', 'Library', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'],
-    ['system', 'System', 'M7 7h10v10H7zM10 10h4v4h-4zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4'],
-    ['downloads', 'Downloads', 'M12 4v11M7 10l5 5 5-5M5 20h14'],
-    ['settings', 'Settings', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4']
+    ['activity', 'Activity', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2'],
+    ['settings', 'Settings', 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4']
   ];
   const index = $derived(items.findIndex(([id]) => id === active));
 </script>
 
-<nav aria-label="Main">
-  <div class="logo" aria-label="Vertex">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5l8 14 8-14" /></svg>
-  </div>
-
-  <div class="items" style:--i={index}>
+<nav class="rail-wrap" aria-label="Main">
+  <div class="rail" style:--i={index}>
     <span class="indicator" aria-hidden="true"></span>
     {#each items as [id, label, d]}
       <button class="item" class:active={active === id} aria-label={label} aria-current={active === id ? 'page' : undefined} onclick={() => (active = id)}>
@@ -29,56 +29,56 @@
       </button>
     {/each}
   </div>
+
+  <div class="rail">
+    <button class="item" class:spinning={refreshing} aria-label="Refresh library" disabled={refreshing} onclick={onRefresh}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4" /></svg>
+      <span class="tip" role="tooltip">{refreshing ? 'Refreshing…' : 'Refresh library'}</span>
+    </button>
+  </div>
 </nav>
 
 <style>
-  nav {
-    --item: 40px;
-    --gap: var(--space-1);
-    position: relative;
-    width: 64px;
-    flex: none;
+  .rail-wrap {
+    --item: 36px;
+    --gap: var(--space-half);
+    position: fixed;
+    left: var(--space-3);
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 20;
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: var(--space-3) 0;
-    box-sizing: border-box;
-    border-right: 1px solid var(--border);
-    background: var(--bg);
-    z-index: 2;
+    gap: var(--space-2);
   }
 
-  .logo {
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-button);
-    background: var(--primary);
-    color: var(--on-primary);
-    display: grid;
-    place-items: center;
-    margin-bottom: var(--space-4);
-  }
-
-  .items {
+  .rail {
     position: relative;
+    padding: var(--space-half);
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: var(--gap);
+    border-radius: var(--radius-pill);
+    border: 1px solid rgb(255 255 255 / 0.08);
+    background: var(--glass);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
   }
 
-  /* Slides to the active item: one item height plus one gap per step. */
+  /* White circle behind the active icon; springs to the next item. */
   .indicator {
     position: absolute;
-    top: 0;
-    left: 0;
+    top: var(--space-half);
+    left: 50%;
     width: var(--item);
     height: var(--item);
-    box-sizing: border-box;
-    border-radius: var(--radius-button);
-    background: var(--active);
-    border: 1px solid var(--border-strong);
+    margin-left: calc(var(--item) / -2);
+    border-radius: var(--radius-pill);
+    background: var(--primary);
     transform: translateY(calc(var(--i) * (var(--item) + var(--gap))));
-    transition: transform var(--dur-slow) var(--ease);
+    transition: transform var(--dur-spring) var(--ease-spring);
   }
 
   .item {
@@ -86,9 +86,9 @@
     width: var(--item);
     height: var(--item);
     border: 0;
-    border-radius: var(--radius-button);
+    border-radius: var(--radius-pill);
     background: transparent;
-    color: var(--text-3);
+    color: var(--text-2);
     display: grid;
     place-items: center;
     cursor: pointer;
@@ -98,11 +98,23 @@
   }
   .item:hover {
     color: var(--text);
-    background: var(--hover);
+    background: var(--glass-light);
   }
-  .item.active {
-    color: var(--text);
+  .item.active,
+  .item.active:hover {
+    color: var(--on-primary);
     background: transparent;
+  }
+  .item:disabled {
+    cursor: default;
+  }
+  .spinning svg {
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 
   .tip {

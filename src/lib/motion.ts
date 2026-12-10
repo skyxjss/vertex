@@ -37,8 +37,12 @@ export function ease(t: number) {
 export const dur = {
   fast: () => ms('--dur-fast'),
   base: () => ms('--dur-base'),
-  slow: () => ms('--dur-slow')
+  slow: () => ms('--dur-slow'),
+  crossfade: () => ms('--dur-crossfade')
 };
+
+/** Delay for the i-th element of the hero content. */
+export const heroStagger = (i: number) => i * ms('--stagger-hero');
 
 /** Delay for the i-th item of a staggered list, capped so long lists stay snappy. */
 export const stagger = (i: number, base = 0) => base + Math.min(i, 10) * ms('--stagger');

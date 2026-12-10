@@ -18,8 +18,12 @@ pub struct AppMeta {
     pub cover: Option<String>,
     pub header: Option<String>,
     pub hero: Option<String>,
+    pub logo: Option<String>,
+    /// Kleines quadratisches App-Icon (32x32).
+    pub icon: Option<String>,
 }
 
+const ICON_CDN: &str = "https://shared.akamai.steamstatic.com/steamcommunity/public/images/apps";
 const ASSET_CDN: &str = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps";
 
 /// Pfad eines Bildes in der bevorzugten Sprache (Englisch, sonst die erste vorhandene).
@@ -119,6 +123,11 @@ fn parse(data: &[u8], wanted: &HashSet<u32>) -> Option<HashMap<u32, AppMeta>> {
                                 cover: asset(appid, common, "library_capsule", "image2x"),
                                 header,
                                 hero: asset(appid, common, "library_hero", "image"),
+                                logo: asset(appid, common, "library_logo", "image"),
+                                icon: common
+                                    .str("icon")
+                                    .filter(|h| h.len() == 40 && h.chars().all(|c| c.is_ascii_hexdigit()))
+                                    .map(|h| format!("{ICON_CDN}/{appid}/{h}.jpg")),
                             },
                         );
                     }

@@ -67,6 +67,8 @@ fn parse_manifest(path: &Path, steamapps: &Path) -> Option<Game> {
         cover: None,
         header: None,
         hero: None,
+        logo: None,
+        icon: None,
     })
 }
 

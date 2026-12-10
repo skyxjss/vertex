@@ -1,139 +1,237 @@
 <script lang="ts">
   import { fade, fly } from 'svelte/transition';
-  import Row from './Row.svelte';
-  import Cover from './Cover.svelte';
-  import { heroUrl, storeName, ago, formatPlaytime, type Game, type LibrarySort } from './games';
-  import { dur, ease, rise, stagger } from './motion';
+  import { heroUrl, wideUrl, logoUrl, launchGame, playedAgo, formatPlaytime, formatBytes, type Game } from './games';
+  import { favorites } from './favorites.svelte';
+  import { trimmedLogo } from './trim';
+  import { dur, ease, heroStagger } from './motion';
 
-  // Quick entry: the last played game, recent activity and favourites. No store rows, no filters.
-  let { games, loading, error, onAll }: { games: Game[]; loading: boolean; error: string; onAll: (sort: LibrarySort) => void } = $props();
+  // Full-bleed hero: the selected game's art fills the window behind everything.
+  let { game, loading, error, onLibrary }: { game?: Game; loading: boolean; error: string; onLibrary: () => void } = $props();
 
-  const recent = $derived(
-    games.filter((g) => g.lastPlayed).sort((a, b) => b.lastPlayed! - a.lastPlayed!).slice(0, 10)
+  // Hero art with fallback to the wide header; per game, so a crossfade keeps the old layer intact.
+  let artFailed = $state<Record<string, boolean>>({});
+  let artLoaded = $state<Record<string, boolean>>({});
+  // Logo per game: undefined = loading, '' = none (show the title), else the trimmed image.
+  let logos = $state<Record<string, string>>({});
+  $effect(() => {
+    const g = game;
+    if (!g || g.id in logos) return;
+    const src = logoUrl(g);
+    if (!src) {
+      logos[g.id] = '';
+      return;
+    }
+    trimmedLogo(src)
+      .then((url) => (logos[g.id] = url))
+      .catch(() => (logos[g.id] = ''));
+  });
+
+  const art = (g: Game) => (artFailed[g.id] ? wideUrl(g) : heroUrl(g) ?? wideUrl(g));
+  const stats = $derived(
+    game
+      ? ([
+          ['clock', game.playtimeMinutes ? formatPlaytime(game.playtimeMinutes) : ''],
+          ['calendar', playedAgo(game.lastPlayed)],
+          ['disk', game.sizeBytes ? formatBytes(game.sizeBytes) : '']
+        ] as const).filter(([, v]) => v)
+      : []
   );
-  const hero = $derived(recent[0]);
-  const mostPlayed = $derived(
-    games
-      .filter((g) => g.playtimeMinutes)
-      .sort((a, b) => b.playtimeMinutes! - a.playtimeMinutes!)
-      .slice(0, 10)
-  );
+  const icons = {
+    clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+    calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+    disk: 'M4 7h16v10H4zM4 13h16M7 16h.01'
+  };
+
+  /** Slide-up entrance for the i-th hero element. */
+  const enter = (i: number) => ({ y: 16, duration: dur.slow() * 1.5, delay: heroStagger(i) + dur.crossfade() / 4, easing: ease });
 </script>
 
-{#if hero}
-  <section class="hero" in:fly|global={rise()}>
-    <div class="kenburns">
-      <Cover src={heroUrl(hero)} title={hero.title} />
+<!-- Backdrop: fixed behind the whole window, crossfades between games. -->
+<div class="backdrop" aria-hidden="true">
+  <!-- Keyed each over a single game: the old layer keeps its own game while it fades out. -->
+  {#each game ? [game] : [] as g (g.id)}
+    {@const src = art(g)}
+    <div class="layer" class:loaded={artLoaded[g.id]} transition:fade={{ duration: dur.crossfade(), easing: ease }}>
+      {#if src}
+        <img
+          {src}
+          alt=""
+          draggable="false"
+          onload={() => (artLoaded[g.id] = true)}
+          onerror={() => {
+            if (artFailed[g.id]) artLoaded[g.id] = false;
+            else artFailed[g.id] = true;
+          }}
+        />
+      {/if}
     </div>
-    <div class="hero-body" in:fly|global={rise(stagger(4))}>
-      <div class="kicker">Jump back in</div>
-      <h2>{hero.title}</h2>
-      <div class="facts">
-        <span>{storeName(hero.store)}</span>
-        <span>Last played {ago(hero.lastPlayed).toLowerCase()}</span>
-        {#if hero.playtimeMinutes}<span>{formatPlaytime(hero.playtimeMinutes)} played</span>{/if}
+  {/each}
+  <div class="vignette"></div>
+</div>
+
+<section class="hero">
+  {#if game}
+    {#each [game] as g (g.id)}
+      <div class="content">
+        <div class="logo-slot">
+          {#if logos[g.id]}
+            <img class="logo" src={logos[g.id]} alt={g.title} draggable="false" in:fly|global={enter(0)} />
+          {:else if logos[g.id] === ''}
+            <h1 in:fly|global={enter(0)}>{g.title}</h1>
+          {/if}
+        </div>
+
+        {#if stats.length}
+          <div class="meta" in:fly|global={enter(1)}>
+            {#each stats as [icon, value]}
+              <span class="stat">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d={icons[icon]} /></svg>
+                {value}
+              </span>
+            {/each}
+          </div>
+        {/if}
+
+        <div class="actions" in:fly|global={enter(2)}>
+          <button class="btn play" onclick={() => launchGame(g)}>
+            {#if g.installed}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg>
+              Play
+            {:else}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+              Install
+            {/if}
+          </button>
+          <button class="btn ghost" class:on={favorites.has(g.id)} aria-pressed={favorites.has(g.id)} onclick={() => favorites.toggle(g.id)}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill={favorites.has(g.id) ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z" /></svg>
+            {favorites.has(g.id) ? 'Favorited' : 'Favorite'}
+          </button>
+        </div>
       </div>
-      <div class="actions">
-        <button class="btn primary">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg>
-          Play
-        </button>
-        <button class="btn ghost">Details</button>
-      </div>
+    {/each}
+  {:else if error}
+    <p class="empty" in:fade={{ duration: dur.base() }}>Scan fehlgeschlagen: {error}</p>
+  {:else if !loading}
+    <div class="empty" in:fade={{ duration: dur.base() }}>
+      <p>Keine Spiele gefunden.</p>
+      <button class="btn ghost" onclick={onLibrary}>Open library</button>
     </div>
-  </section>
-{/if}
-
-<Row title="Last Played" games={recent} wide order={1} onAll={() => onAll('recent')} meta={(g) => `${storeName(g.store)} · ${ago(g.lastPlayed)}`} />
-<Row title="Most Played" games={mostPlayed} order={2} onAll={() => onAll('playtime')} meta={(g) => `${formatPlaytime(g.playtimeMinutes)} played`} />
-
-{#if error}
-  <p class="empty" in:fade={{ duration: dur.base() }}>Scan fehlgeschlagen: {error}</p>
-{:else if !loading && !games.length}
-  <p class="empty" in:fade={{ duration: dur.base() }}>Keine Spiele gefunden.</p>
-{:else if !loading && !recent.length}
-  <div class="empty" in:fade={{ duration: dur.base() }}>
-    <p>Noch nichts gespielt.</p>
-    <button class="btn ghost" onclick={() => onAll('name')}>Browse library</button>
-  </div>
-{/if}
-
-{#if !loading && games.length}
-  <button class="library-link" onclick={() => onAll('name')} in:fade|global={{ duration: dur.slow(), delay: stagger(9), easing: ease }}>
-    All {games.length} games
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-  </button>
-{/if}
+  {/if}
+</section>
 
 <style>
-  /* Hero */
-  .hero {
-    position: relative;
-    height: 320px;
-    border-radius: var(--radius-card);
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
     overflow: hidden;
-    margin-bottom: var(--space-4);
-    box-shadow: 0 0 0 1px var(--border);
-    isolation: isolate;
+    background: var(--bg);
   }
-  .kenburns {
+  .layer {
     position: absolute;
     inset: 0;
-    /* Darken the art for legible text without a gradient overlay. */
-    filter: brightness(0.4);
+  }
+  .layer img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 30%;
+    opacity: 0;
+    transition: opacity var(--dur-crossfade) var(--ease);
     animation: kenburns var(--kenburns) ease-in-out infinite alternate;
-    transform-origin: 70% 40%;
+    transform-origin: 65% 40%;
+  }
+  .layer.loaded img {
+    opacity: 1;
   }
   @keyframes kenburns {
-    from { transform: scale(1); }
-    to { transform: scale(1.08); }
+    from {
+      transform: scale(1.02);
+    }
+    to {
+      transform: scale(1.1);
+    }
   }
-  .hero-body {
+  .vignette {
     position: absolute;
-    left: var(--space-5);
-    bottom: var(--space-5);
-    max-width: 560px;
+    inset: 0;
+    background: var(--vignette-top), var(--vignette-bottom), var(--vignette-side);
+  }
+
+  .hero {
+    position: relative;
+    z-index: 1;
+    height: 100%;
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    justify-content: center;
   }
-  .kicker {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--text-2);
-  }
-  h2 {
-    margin: 0;
-    font-size: 40px;
-    font-weight: 700;
-    letter-spacing: -0.035em;
-    line-height: 1;
-  }
-  .facts {
+  .content {
     display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    max-width: 560px;
+    /* Optical center: slightly above the middle. */
+    padding-bottom: var(--space-8);
+  }
+
+  /* Keeps the layout steady while the logo is being trimmed. */
+  .logo-slot {
+    min-height: 96px;
+    display: flex;
+    align-items: flex-end;
+  }
+  .logo {
+    display: block;
+    max-width: min(440px, 100%);
+    max-height: 140px;
+    width: auto;
+    height: auto;
+    filter: drop-shadow(0 4px 24px rgb(0 0 0 / 0.5));
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(40px, 5vw, 64px);
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -0.035em;
+    text-transform: uppercase;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-2);
     font-size: 13px;
     color: var(--text-2);
+    font-variant-numeric: tabular-nums;
   }
-  .facts span + span::before {
+  .stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .stat + .stat::before {
     content: '·';
-    margin-right: var(--space-2);
+    margin-right: calc(var(--space-2) - 6px);
     color: var(--text-3);
   }
+
   .actions {
     display: flex;
     gap: var(--space-1);
-    margin-top: var(--space-1);
   }
-
-  /* Buttons */
   .btn {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
-    height: 40px;
+    height: 44px;
     padding: 0 var(--space-3);
-    border-radius: var(--radius-button);
+    border-radius: var(--radius-pill);
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
@@ -143,59 +241,38 @@
       transform var(--dur-fast) var(--ease);
   }
   .btn:active {
-    transform: scale(0.98);
+    transform: scale(0.97);
   }
-  .primary {
+  .play {
     border: 1px solid var(--primary);
     background: var(--primary);
     color: var(--on-primary);
   }
-  .primary:hover {
+  .play:hover {
     background: var(--primary-hover);
   }
   .ghost {
-    border: 1px solid var(--border-strong);
-    background: transparent;
+    border: 1px solid rgb(255 255 255 / 0.12);
+    background: var(--glass-light);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
     color: var(--text);
   }
-  .ghost:hover {
-    background: var(--active);
+  .ghost:hover,
+  .ghost.on {
+    background: rgb(255 255 255 / 0.16);
+    border-color: var(--border-strong);
   }
 
-
   .empty {
-    margin-top: var(--space-8);
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--space-2);
-    text-align: center;
     font-size: 14px;
     color: var(--text-2);
   }
   .empty p {
     margin: 0;
-  }
-
-  .library-link {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    height: 32px;
-    padding: 0 var(--space-1);
-    margin-left: calc(-1 * var(--space-1));
-    border: 0;
-    border-radius: var(--radius-button);
-    background: none;
-    color: var(--text-2);
-    font-size: 13px;
-    cursor: pointer;
-    transition:
-      color var(--dur-fast) var(--ease),
-      background var(--dur-fast) var(--ease);
-  }
-  .library-link:hover {
-    color: var(--text);
-    background: var(--hover);
   }
 </style>

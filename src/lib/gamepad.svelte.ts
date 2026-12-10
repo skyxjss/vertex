@@ -6,8 +6,13 @@
 // A: press · B: back · X: play · Y: favorite · LB/RB: previous/next section.
 // Browsers only report gamepads to the focused window, so a running game never steers Vertex.
 
-import { isTauri } from '@tauri-apps/api/core';
+import { invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+
+/** Dev builds only: write to pad-debug.log through the backend. */
+const dbg = (msg: string) => {
+  if (import.meta.env.DEV && isTauri()) invoke('pad_log', { msg }).catch(() => {});
+};
 
 /** One reading of the pad, the same shape from Rust and from the browser. */
 interface Snapshot {
@@ -155,6 +160,7 @@ export function startGamepad(h: PadHandlers): () => void {
     }
     const next = held.get(key);
     if (next === undefined) {
+      dbg(`fire ${key} focus=${(document.activeElement as HTMLElement | null)?.className ?? 'none'}`);
       held.set(key, now + 380); // first repeat after a pause
       setActive(true);
       fire();
@@ -209,8 +215,14 @@ export function startGamepad(h: PadHandlers): () => void {
     // Rust sends a state on every change (and "released" while Vertex is in the background).
     listen<Snapshot>('gamepad', (e) => {
       fromRust = e.payload;
+      dbg(`event connected=${fromRust.connected} buttons=${fromRust.buttons.map((b, i) => (b ? i : '')).filter(String)} frame=${frame}`);
       if (fromRust.connected) start();
-    }).then((off) => (unlisten = off));
+    })
+      .then((off) => {
+        unlisten = off;
+        dbg('listening');
+      })
+      .catch((err) => dbg(`listen failed: ${err}`));
   } else {
     // Browsers announce a pad on its first button press.
     window.addEventListener('gamepadconnected', start);

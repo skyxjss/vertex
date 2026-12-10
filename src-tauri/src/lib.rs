@@ -13,6 +13,12 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
 
 /// Liefert alle installierten Spiele aus Steam und Epic.
+/// Nur Dev: Frontend meldet, was beim Controller ankommt (landet in pad-debug.log).
+#[tauri::command]
+fn pad_log(app: AppHandle, msg: String) {
+    pad::log(&app, &format!("ui: {msg}"));
+}
+
 #[tauri::command]
 async fn scan_games(app: AppHandle) -> Result<Vec<scanner::Game>, String> {
     // Dateisystem und Registry blockieren: nicht auf dem Async-Runtime-Thread ausführen.
@@ -316,6 +322,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            pad_log,
             scan_games,
             system_info,
             system_usage,

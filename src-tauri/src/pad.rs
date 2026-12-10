@@ -80,30 +80,77 @@ fn quantize(v: f32) -> f32 {
     }
 }
 
+/// Ist Vertex das Vordergrundfenster? Vergleicht mit Windows' Vordergrundfenster statt `is_focused()`:
+/// der Tastaturfokus liegt im WebView-Unterfenster, `is_focused()` meldet dann teils `false`.
+fn pressed(s: &PadState) -> Vec<usize> {
+    (0..17).filter(|&i| s.buttons[i]).collect()
+}
+
 fn focused(app: &AppHandle) -> bool {
-    app.get_webview_window("main").and_then(|w| w.is_focused().ok()).unwrap_or(false)
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetAncestor, GetForegroundWindow, GA_ROOT};
+    let Some(ours) = app.get_webview_window("main").and_then(|w| w.hwnd().ok()) else {
+        return false;
+    };
+    let fg = unsafe { GetForegroundWindow() };
+    if fg.is_null() {
+        return false;
+    }
+    let root = unsafe { GetAncestor(fg, GA_ROOT) };
+    let ours = ours.0 as isize;
+    fg as isize == ours || root as isize == ours
+}
+
+/// Nur in Dev-Builds: Protokoll nach <App-Daten>/pad-debug.log, um Controller-Probleme zu finden.
+pub fn log(app: &AppHandle, msg: &str) {
+    if !cfg!(debug_assertions) {
+        return;
+    }
+    use std::io::Write;
+    let Ok(dir) = app.path().app_data_dir() else { return };
+    let _ = std::fs::create_dir_all(&dir);
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("pad-debug.log")) {
+        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+        let _ = writeln!(f, "{t} {msg}");
+    }
 }
 
 pub fn start(app: AppHandle) {
     thread::spawn(move || {
-        let Ok(mut gilrs) = Gilrs::new() else { return };
+        let mut gilrs = match Gilrs::new() {
+            Ok(g) => g,
+            Err(e) => {
+                log(&app, &format!("gilrs init failed: {e}"));
+                return;
+            }
+        };
+        for (id, g) in gilrs.gamepads() {
+            log(&app, &format!("pad #{id}: {} vendor={:?} product={:?}", g.name(), g.vendor_id(), g.product_id()));
+        }
         let mut last = PadState::default();
         let mut active: Option<GamepadId> = None;
+        let mut was_focused = None;
         loop {
             // Events abholen (aktualisiert gilrs' Zustand); ein Tastendruck macht den Controller zum aktiven.
             while let Some(ev) = gilrs.next_event() {
-                if matches!(ev.event, EventType::ButtonPressed(..)) {
+                if let EventType::ButtonPressed(b, _) = ev.event {
+                    log(&app, &format!("press {b:?} on #{}", ev.id));
                     active = Some(ev.id);
                 }
             }
             let mut now = read(&gilrs, active);
-            if !focused(&app) {
+            let is_focused = focused(&app);
+            if was_focused != Some(is_focused) {
+                log(&app, &format!("focused={is_focused}"));
+                was_focused = Some(is_focused);
+            }
+            if !is_focused {
                 // Im Hintergrund alles "losgelassen" melden, damit nichts hängen bleibt.
                 now.buttons = [false; 17];
                 now.axes = [0.0, 0.0];
             }
             if now != last {
-                let _ = app.emit(EVENT, &now);
+                let r = app.emit(EVENT, &now);
+                log(&app, &format!("emit {:?} buttons={:?} axes={:?} -> {r:?}", now.name, pressed(&now), now.axes));
                 last = now;
             }
             // Ohne Controller seltener nachsehen.

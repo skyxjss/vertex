@@ -1,10 +1,18 @@
 <script lang="ts">
   import Row from '$lib/Row.svelte';
-  import { dummyGames } from '$lib/games';
+  import { scanGames, type Game } from '$lib/games';
+
+  let games = $state<Game[]>([]);
+  let loading = $state(true);
+  let error = $state('');
+  scanGames()
+    .then((g) => (games = g))
+    .catch((e) => (error = String(e)))
+    .finally(() => (loading = false));
 
   let query = $state('');
   const filtered = $derived(
-    dummyGames.filter((g) => g.title.toLowerCase().includes(query.trim().toLowerCase()))
+    games.filter((g) => g.title.toLowerCase().includes(query.trim().toLowerCase()))
   );
   const lastPlayed = $derived(
     filtered.filter((g) => g.lastPlayed).sort((a, b) => b.lastPlayed! - a.lastPlayed!).slice(0, 10)
@@ -28,7 +36,9 @@
     <Row title="Last Played" games={lastPlayed} />
     <Row title="Steam" games={steam} />
     <Row title="Epic Games" games={epic} />
-    {#if !filtered.length}<p class="empty">Keine Spiele gefunden.</p>{/if}
+    {#if loading}<p class="empty">Suche installierte Spiele …</p>
+    {:else if error}<p class="empty">Scan fehlgeschlagen: {error}</p>
+    {:else if !filtered.length}<p class="empty">Keine Spiele gefunden.</p>{/if}
   </main>
 </div>
 

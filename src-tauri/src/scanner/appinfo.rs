@@ -23,7 +23,7 @@ pub struct AppMeta {
     pub icon: Option<String>,
 }
 
-const ICON_CDN: &str = "https://shared.akamai.steamstatic.com/steamcommunity/public/images/apps";
+const ICON_CDN: &str = "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps";
 const ASSET_CDN: &str = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps";
 
 /// Pfad eines Bildes in der bevorzugten Sprache (Englisch, sonst die erste vorhandene).

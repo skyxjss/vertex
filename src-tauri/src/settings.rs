@@ -6,13 +6,21 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     /// Steam-Web-API-Key; bleibt lokal und geht nur an api.steampowered.com.
     pub steam_api_key: String,
     /// Gewähltes Steam-Konto (SteamID64); leer = zuletzt benutztes.
     pub steam_id: String,
+    /// Spielzeit lokal mitschreiben (Prozesse beobachten).
+    pub track_playtime: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self { steam_api_key: String::new(), steam_id: String::new(), track_playtime: true }
+    }
 }
 
 fn path(app: &AppHandle) -> Result<PathBuf, String> {

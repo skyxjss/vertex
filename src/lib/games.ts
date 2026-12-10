@@ -1,4 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
+import { prefs } from './prefs.svelte';
+import { minimizeWindow } from './window';
 
 export type Store = 'steam' | 'epic';
 export type LibrarySort = 'name' | 'recent' | 'playtime' | 'size';
@@ -145,8 +147,11 @@ export function mergeLibrary(installed: Game[], owned: Game[]): Game[] {
 }
 
 /** Startet ein installiertes Spiel über Steam bzw. Epic; nicht installierte öffnen den Installationsdialog. */
-export const launchGame = (g: Game) =>
-  !g.installed ? installGame(g) : isTauri() ? invoke('launch_game', { id: g.id }) : Promise.resolve();
+export async function launchGame(g: Game) {
+  if (!g.installed) return installGame(g);
+  if (isTauri()) await invoke('launch_game', { id: g.id });
+  if (prefs.minimizeOnLaunch) await minimizeWindow();
+}
 
 /** Öffnet den Installationsdialog von Steam. */
 export const installGame = (g: Game) =>

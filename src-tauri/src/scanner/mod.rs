@@ -37,6 +37,8 @@ pub struct Game {
     pub hero: Option<String>,
     pub logo: Option<String>,
     pub icon: Option<String>,
+    /// Steam-Typ aus dem App-Cache ("game", "application", "tool" …); None = unbekannt.
+    pub kind: Option<String>,
 }
 
 /// Ergänzt die Bild-URLs von Steam-Spielen aus appcache/appinfo.vdf.
@@ -57,6 +59,7 @@ pub fn add_steam_art(games: &mut [Game]) {
         g.hero = g.hero.take().or_else(|| m.hero.clone());
         g.logo = g.logo.take().or_else(|| m.logo.clone());
         g.icon = g.icon.take().or_else(|| m.icon.clone());
+        g.kind = g.kind.take().or_else(|| Some(m.kind.clone()).filter(|k| !k.is_empty()));
     }
 }
 

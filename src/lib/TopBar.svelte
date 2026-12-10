@@ -1,7 +1,8 @@
 <script lang="ts">
   import { fade } from 'svelte/transition';
   import Profile from './Profile.svelte';
-  import { iconUrl, type Game } from './games';
+  import GameIcon from './GameIcon.svelte';
+  import type { Game } from './games';
   import { minimizeWindow, closeWindow } from './window';
   import { dur, ease } from './motion';
 
@@ -26,7 +27,6 @@
     onSettings: () => void;
   } = $props();
 
-  let iconFailed = $state<Record<string, boolean>>({});
 </script>
 
 <header class="topbar" data-tauri-drag-region>
@@ -39,11 +39,7 @@
       <div class="pill recent" role="group" aria-label="Recently played" transition:fade={{ duration: dur.base(), easing: ease }}>
         {#each recent as g (g.id)}
           <button class="game" class:on={selected === g.id} aria-label={g.title} aria-pressed={selected === g.id} onclick={() => onSelect(g)}>
-            {#if !iconFailed[g.id]}
-              <img src={iconUrl(g)} alt="" draggable="false" onerror={() => (iconFailed[g.id] = true)} />
-            {:else}
-              <span>{g.title.charAt(0)}</span>
-            {/if}
+            <GameIcon game={g} size={30} round />
             <span class="tip" role="tooltip">{g.title}</span>
           </button>
         {/each}
@@ -155,19 +151,6 @@
       opacity var(--dur-base) var(--ease),
       box-shadow var(--dur-base) var(--ease),
       transform var(--dur-base) var(--ease);
-  }
-  .game img {
-    width: 100%;
-    height: 100%;
-    border-radius: var(--radius-pill);
-    object-fit: cover;
-    object-position: center 20%;
-    display: block;
-  }
-  .game span:not(.tip) {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-2);
   }
   .game:hover {
     opacity: 0.9;

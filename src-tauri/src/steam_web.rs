@@ -78,6 +78,7 @@ pub fn owned_games(key: &str, steam_id: &str) -> Result<Vec<Game>, String> {
             hero: None,
             logo: None,
             icon: None,
+            kind: None,
         })
         .collect())
 }

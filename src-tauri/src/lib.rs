@@ -2,6 +2,7 @@ mod scanner;
 mod settings;
 mod steam_web;
 mod system;
+mod tracker;
 
 use serde::Serialize;
 use tauri::AppHandle;
@@ -44,12 +45,20 @@ async fn steam_accounts() -> Result<Vec<scanner::steam::Account>, String> {
 struct SettingsView {
     has_steam_key: bool,
     steam_id: String,
+    track_playtime: bool,
+    /// Ordner mit den Spielzeit-Daten (für "About").
+    data_dir: String,
 }
 
 #[tauri::command]
 fn get_settings(app: AppHandle) -> SettingsView {
     let s = settings::load(&app);
-    SettingsView { has_steam_key: !s.steam_api_key.is_empty(), steam_id: s.steam_id }
+    SettingsView {
+        has_steam_key: !s.steam_api_key.is_empty(),
+        steam_id: s.steam_id,
+        track_playtime: s.track_playtime,
+        data_dir: tracker::data_dir_path(&app).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
+    }
 }
 
 /// `api_key`: None = unverändert, "" = entfernen.
@@ -105,6 +114,29 @@ async fn steam_owned(app: AppHandle) -> Result<SteamLibrary, String> {
     .map_err(|e| e.to_string())?
 }
 
+/// Alle aufgezeichneten Spielsitzungen, laufende mit `live: true`.
+#[tauri::command]
+fn playtime_sessions(app: AppHandle, tracker: tauri::State<'_, tracker::Tracker>) -> Vec<tracker::Session> {
+    tracker.sessions(&app)
+}
+
+/// Spielzeit-Tracking an- oder ausschalten.
+#[tauri::command]
+fn set_tracking(app: AppHandle, tracker: tauri::State<'_, tracker::Tracker>, enabled: bool) -> Result<(), String> {
+    let mut s = settings::load(&app);
+    s.track_playtime = enabled;
+    settings::save(&app, &s)?;
+    tracker.set_enabled(enabled);
+    Ok(())
+}
+
+/// Öffnet den Ordner mit den Spielzeit-Daten im Explorer.
+#[tauri::command]
+fn open_data_dir(app: AppHandle) -> Result<(), String> {
+    let dir = tracker::data_dir_path(&app).ok_or("Datenordner nicht gefunden.")?;
+    app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+}
+
 /// Startet ein Spiel über seinen Launcher (Steam oder Epic).
 #[tauri::command]
 fn launch_game(app: AppHandle, id: String) -> Result<(), String> {
@@ -140,6 +172,13 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(system::Monitor::default())
+        .manage(tracker::Tracker::default())
+        .setup(|app| {
+            let handle = app.handle().clone();
+            let enabled = settings::load(&handle).track_playtime;
+            tracker::start(handle, enabled);
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             scan_games,
             system_info,
@@ -149,7 +188,10 @@ pub fn run() {
             save_steam_settings,
             steam_owned,
             steam_install,
-            launch_game
+            launch_game,
+            playtime_sessions,
+            set_tracking,
+            open_data_dir
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

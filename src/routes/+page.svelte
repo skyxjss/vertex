@@ -4,12 +4,13 @@
   import HomeView from '$lib/HomeView.svelte';
   import LibraryView from '$lib/LibraryView.svelte';
   import ActivityView from '$lib/ActivityView.svelte';
-  import SettingsView from '$lib/SettingsView.svelte';
-  import SystemView from '$lib/SystemView.svelte';
+  import SettingsPage, { type SettingsTab } from '$lib/SettingsPage.svelte';
   import Sidebar, { type View } from '$lib/Sidebar.svelte';
   import TopBar from '$lib/TopBar.svelte';
   import { loadGames, loadOwned, mergeLibrary, matchesInstall, type Game, type InstallFilter, type LibrarySort, type Store } from '$lib/games';
   import { getSettings, steamAccounts } from '$lib/settings';
+  import { loadSessions, onPlaytimeChanged, type Session } from '$lib/playtime';
+  import { prefs, applyMotion } from '$lib/prefs.svelte';
   import { dur, ease } from '$lib/motion';
 
   // Installed games from the scanner, plus the Steam library (owned, maybe not installed).
@@ -43,6 +44,23 @@
     }
   }
 
+  // Playtime tracked by Vertex. Reload when a session starts/ends, and every 30 s for live durations.
+  let sessions = $state<Session[]>([]);
+  let tracking = $state(true);
+  const reloadSessions = () => loadSessions().then((s) => (sessions = s)).catch(() => {});
+  reloadSessions();
+  getSettings().then((s) => (tracking = s.trackPlaytime)).catch(() => {});
+  $effect(() => {
+    const off = onPlaytimeChanged(reloadSessions);
+    const id = setInterval(() => {
+      if (sessions.some((s) => s.live) || view === 'activity') reloadSessions();
+    }, 30_000);
+    return () => {
+      off();
+      clearInterval(id);
+    };
+  });
+
   // Steam account shown in the top bar.
   let accountName = $state('Player');
   async function loadAccount() {
@@ -55,7 +73,7 @@
   async function refresh() {
     if (refreshing) return;
     refreshing = true;
-    await Promise.all([loadInstalled(), reloadOwned(), loadAccount().catch(() => {})]);
+    await Promise.all([loadInstalled(), reloadOwned(), reloadSessions(), loadAccount().catch(() => {})]);
     refreshing = false;
   }
   loadInstalled();
@@ -64,9 +82,13 @@
 
   // Render after mount so the page-load entrance transitions play.
   let ready = $state(false);
-  onMount(() => (ready = true));
+  onMount(() => {
+    applyMotion();
+    ready = true;
+  });
 
-  let view = $state<View>('home');
+  let view = $state<View>(prefs.startView);
+  let settingsTab = $state<SettingsTab>('general');
   let query = $state('');
   let filter = $state<'all' | Store>('all');
   let sort = $state<LibrarySort>('name');
@@ -151,8 +173,8 @@
                   {#if loading}Scanning installed games…
                   {:else if view === 'library' && shownCount !== library.length}{shownCount} of {library.length} games
                   {:else if view === 'library' && library.length > games.length}{games.length} installed · {library.length} in library
-                  {:else if view === 'activity'}What you played and what is installed
-                  {:else if view === 'settings'}Steam library and hardware
+                  {:else if view === 'activity'}When and how long you played
+                  {:else if view === 'settings'}Preferences, Steam, hardware and stats
                   {:else}{games.length} games installed{/if}
                 </p>
               </div>
@@ -178,20 +200,32 @@
                 bind:install
               />
             {:else if view === 'activity'}
-              <ActivityView {library} installed={games} {loading} />
+              <ActivityView
+                {library}
+                {sessions}
+                {tracking}
+                onSettings={() => {
+                  settingsTab = 'general';
+                  view = 'settings';
+                }}
+              />
             {:else}
-              <SettingsView
+              <SettingsPage
+                bind:tab={settingsTab}
+                {games}
+                {loading}
                 onSteamChange={() => {
                   reloadOwned();
                   loadAccount().catch(() => {});
+                }}
+                onTrackingChange={(on) => {
+                  tracking = on;
+                  reloadSessions();
                 }}
                 ownedCount={owned.length}
                 {ownedSource}
                 {ownedError}
               />
-              <div class="hardware">
-                <SystemView show="hardware" {games} />
-              </div>
             {/if}
           {/if}
         </div>
@@ -311,8 +345,5 @@
     padding: 2px 6px;
   }
 
-  .hardware {
-    margin-top: var(--space-5);
-  }
 
 </style>

@@ -69,6 +69,7 @@ pub fn library_guess(steam_id: &str) -> Vec<Game> {
                 hero: m.hero,
                 logo: m.logo,
                 icon: m.icon,
+                kind: Some(m.kind),
             }
         })
         .collect();

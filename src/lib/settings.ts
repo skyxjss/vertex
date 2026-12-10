@@ -9,11 +9,20 @@ export interface SteamAccount {
 export interface Settings {
   hasSteamKey: boolean;
   steamId: string; // leer = zuletzt benutztes Konto
+  trackPlaytime: boolean;
+  /** Ordner mit den Spielzeit-Daten. */
+  dataDir: string;
 }
 
 // Im Browser (ohne Tauri) nur im localStorage, damit sich die Seite ausprobieren lässt.
 const LS = 'vertex-settings';
-const browserSettings = (): Settings => ({ hasSteamKey: false, steamId: '', ...JSON.parse(localStorage.getItem(LS) ?? '{}') });
+const browserSettings = (): Settings => ({
+  hasSteamKey: false,
+  steamId: '',
+  trackPlaytime: true,
+  dataDir: '%APPDATA%\\dev.vertex.launcher\\playtime',
+  ...JSON.parse(localStorage.getItem(LS) ?? '{}')
+});
 
 export const getSettings = (): Promise<Settings> =>
   isTauri() ? invoke<Settings>('get_settings') : Promise.resolve(browserSettings());

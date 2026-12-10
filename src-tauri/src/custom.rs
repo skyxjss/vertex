@@ -111,16 +111,16 @@ fn id_for(exe: &str) -> String {
 pub fn add(app: &AppHandle, exe: &str, title: &str, cover: Option<&str>) -> Result<Game, String> {
     let path = Path::new(exe);
     if !path.is_file() || !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")) {
-        return Err("Bitte eine .exe-Datei wählen.".into());
+        return Err("Please choose an .exe file.".into());
     }
     let title = title.trim();
     if title.is_empty() {
-        return Err("Bitte einen Namen eingeben.".into());
+        return Err("Please enter a name.".into());
     }
     let mut items = list(app);
     let id = id_for(exe);
     if items.iter().any(|c| c.id == id) {
-        return Err("Dieses Spiel ist schon in der Bibliothek.".into());
+        return Err("This game is already in your library.".into());
     }
     let cover = match cover {
         Some(src) => Some(copy_cover(app, &id, Path::new(src))?),
@@ -128,13 +128,13 @@ pub fn add(app: &AppHandle, exe: &str, title: &str, cover: Option<&str>) -> Resu
     };
     items.push(Custom { id: id.clone(), title: title.to_string(), exe: exe.to_string(), cover });
     save(app, &items)?;
-    games_of(app).into_iter().find(|g| g.id == id).ok_or_else(|| "Speichern fehlgeschlagen.".into())
+    games_of(app).into_iter().find(|g| g.id == id).ok_or_else(|| "Saving failed.".into())
 }
 
 /// Name und/oder Cover ändern. `cover`: Some(Pfad) = neues Bild, None = behalten.
 pub fn update(app: &AppHandle, id: &str, title: Option<&str>, cover: Option<&str>) -> Result<(), String> {
     let mut items = list(app);
-    let item = items.iter_mut().find(|c| c.id == id).ok_or("Eintrag nicht gefunden.")?;
+    let item = items.iter_mut().find(|c| c.id == id).ok_or("Entry not found.")?;
     if let Some(t) = title.map(str::trim).filter(|t| !t.is_empty()) {
         item.title = t.to_string();
     }
@@ -162,16 +162,16 @@ pub fn remove(app: &AppHandle, id: &str) -> Result<(), String> {
 
 /// Startet die eingetragene .exe im eigenen Ordner (viele Spiele erwarten das als Arbeitsverzeichnis).
 pub fn launch(app: &AppHandle, id: &str) -> Result<(), String> {
-    let item = list(app).into_iter().find(|c| c.id == id).ok_or("Spiel nicht gefunden.")?;
+    let item = list(app).into_iter().find(|c| c.id == id).ok_or("Game not found.")?;
     let exe = Path::new(&item.exe);
     if !exe.is_file() {
-        return Err(format!("{} fehlt: {}", item.title, item.exe));
+        return Err(format!("{} is missing: {}", item.title, item.exe));
     }
     let mut cmd = Command::new(exe);
     if let Some(dir) = exe.parent() {
         cmd.current_dir(dir);
     }
-    cmd.spawn().map(|_| ()).map_err(|e| format!("Start fehlgeschlagen: {e}"))
+    cmd.spawn().map(|_| ()).map_err(|e| format!("Launch failed: {e}"))
 }
 
 fn copy_cover(app: &AppHandle, id: &str, src: &Path) -> Result<String, String> {
@@ -179,10 +179,10 @@ fn copy_cover(app: &AppHandle, id: &str, src: &Path) -> Result<String, String> {
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
         .filter(|e| ["png", "jpg", "jpeg", "webp"].contains(&e.as_str()))
-        .ok_or("Cover: bitte PNG, JPG oder WebP wählen.")?;
+        .ok_or("Cover: please choose a PNG, JPG or WebP image.")?;
     let size = fs::metadata(src).map_err(|e| e.to_string())?.len();
     if size > MAX_COVER_BYTES {
-        return Err("Cover: das Bild ist größer als 10 MB.".into());
+        return Err("Cover: the image is larger than 10 MB.".into());
     }
     let dir = config_dir(app)?.join("covers");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;

@@ -78,12 +78,12 @@ fn save_steam_settings(app: AppHandle, api_key: Option<String>, steam_id: String
     if let Some(key) = api_key {
         let key = key.trim().to_string();
         if !key.is_empty() && !steam_web::is_valid_key(&key) {
-            return Err("Ein Steam-API-Key hat 32 Zeichen (0-9, A-F).".into());
+            return Err("A Steam API key has 32 characters (0-9, A-F).".into());
         }
         s.steam_api_key = key;
     }
     if !steam_id.chars().all(|c| c.is_ascii_digit()) {
-        return Err("Ungültige SteamID.".into());
+        return Err("Invalid SteamID.".into());
     }
     s.steam_id = steam_id;
     settings::save(&app, &s)
@@ -112,7 +112,7 @@ async fn steam_owned(app: AppHandle) -> Result<SteamLibrary, String> {
                 .into_iter()
                 .next()
                 .map(|a| a.steam_id)
-                .ok_or("Kein Steam-Konto auf diesem PC gefunden.")?
+                .ok_or("No Steam account found on this PC.")?
         } else {
             s.steam_id
         };
@@ -143,7 +143,7 @@ fn set_tracking(app: AppHandle, tracker: tauri::State<'_, tracker::Tracker>, ena
 /// Öffnet den Ordner mit den Spielzeit-Daten im Explorer.
 #[tauri::command]
 fn open_data_dir(app: AppHandle) -> Result<(), String> {
-    let dir = tracker::data_dir_path(&app).ok_or("Datenordner nicht gefunden.")?;
+    let dir = tracker::data_dir_path(&app).ok_or("Data folder not found.")?;
     app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
 }
 
@@ -155,16 +155,16 @@ fn launch_game(app: AppHandle, id: String) -> Result<(), String> {
     }
     let url = if let Some(appid) = id.strip_prefix("steam:") {
         if appid.is_empty() || !appid.chars().all(|c| c.is_ascii_digit()) {
-            return Err("Ungültige App-ID.".into());
+            return Err("Invalid app ID.".into());
         }
         format!("steam://rungameid/{appid}")
     } else if let Some(name) = id.strip_prefix("epic:") {
         if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')) {
-            return Err("Ungültige Epic-App.".into());
+            return Err("Invalid Epic app.".into());
         }
         format!("com.epicgames.launcher://apps/{name}?action=launch&silent=true")
     } else {
-        return Err("Unbekannter Store.".into());
+        return Err("Unknown store.".into());
     };
     app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
 }
@@ -173,7 +173,7 @@ fn launch_game(app: AppHandle, id: String) -> Result<(), String> {
 #[tauri::command]
 fn steam_install(app: AppHandle, app_id: String) -> Result<(), String> {
     if app_id.is_empty() || !app_id.chars().all(|c| c.is_ascii_digit()) {
-        return Err("Ungültige App-ID.".into());
+        return Err("Invalid app ID.".into());
     }
     app.opener()
         .open_url(format!("steam://install/{app_id}"), None::<&str>)
@@ -194,7 +194,7 @@ async fn pick_exe(app: AppHandle) -> Result<Option<PickedExe>, String> {
         let file = app
             .dialog()
             .file()
-            .set_title("Spiel auswählen")
+            .set_title("Choose a game")
             .add_filter("Programme", &["exe"])
             .blocking_pick_file()?;
         let path = file.into_path().ok()?;
@@ -212,7 +212,7 @@ async fn pick_image(app: AppHandle) -> Result<Option<String>, String> {
         let file = app
             .dialog()
             .file()
-            .set_title("Cover auswählen")
+            .set_title("Choose a cover")
             .add_filter("Bilder", &["png", "jpg", "jpeg", "webp"])
             .blocking_pick_file()?;
         file.into_path().ok().map(|p| p.display().to_string())
@@ -284,7 +284,7 @@ async fn epic_report() -> Result<scanner::epic::Report, String> {
 #[tauri::command]
 async fn steam_app_details(app_id: String) -> Result<steam_store::AppDetails, String> {
     if app_id.is_empty() || !app_id.chars().all(|c| c.is_ascii_digit()) {
-        return Err("Ungültige App-ID.".into());
+        return Err("Invalid app ID.".into());
     }
     tauri::async_runtime::spawn_blocking(move || steam_store::app_details(&app_id))
         .await
@@ -303,7 +303,7 @@ async fn open_install_dir(app: AppHandle, id: String) -> Result<(), String> {
     })
     .await
     .map_err(|e| e.to_string())?
-    .ok_or("Installationsordner nicht gefunden.")?;
+    .ok_or("Install folder not found.")?;
     app.opener().open_path(dir, None::<&str>).map_err(|e| e.to_string())
 }
 

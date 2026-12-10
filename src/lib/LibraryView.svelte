@@ -126,20 +126,20 @@
 
 {#if partial && hasUninstalled && install !== 'installed'}
   <p class="partial" in:fade={{ duration: dur.base(), easing: ease }}>
-    Nicht installierte Spiele: nur die, die du in Steam schon gestartet oder angesehen hast.
-    <button onclick={onSettings}>Komplette Bibliothek mit API-Key</button>
+    Games not installed: only those you have already launched or viewed in Steam.
+    <button onclick={onSettings}>Full library with an API key</button>
   </p>
 {/if}
 
 {#if error}
-  <p class="empty" in:fade={{ duration: dur.base() }}>Scan fehlgeschlagen: {error}</p>
+  <p class="empty" in:fade={{ duration: dur.base() }}>Scan failed: {error}</p>
 {:else if !loading && !shown.length}
   <p class="empty" in:fade={{ duration: dur.base() }}>
     {query.trim()
       ? `No games match “${query.trim()}”.`
       : filter === 'favorites'
-        ? 'Noch keine Favoriten. Öffne ein Spiel und tippe auf „Favorite“.'
-        : 'Keine Spiele gefunden.'}
+        ? 'No favorites yet. Open a game and select “Favorite”.'
+        : 'No games found.'}
   </p>
 {:else}
   <div class="grid">

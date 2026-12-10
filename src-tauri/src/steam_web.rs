@@ -46,18 +46,18 @@ pub fn owned_games(key: &str, steam_id: &str) -> Result<Vec<Game>, String> {
         .query("format", "json")
         .call()
         .map_err(|e| match e {
-            ureq::Error::StatusCode(401 | 403) => "Der API-Key wurde von Steam abgelehnt.".to_string(),
-            ureq::Error::StatusCode(code) => format!("Steam antwortet mit Fehler {code}."),
-            _ => "Steam ist gerade nicht erreichbar.".to_string(),
+            ureq::Error::StatusCode(401 | 403) => "Steam rejected the API key.".to_string(),
+            ureq::Error::StatusCode(code) => format!("Steam responded with error {code}."),
+            _ => "Steam is not reachable right now.".to_string(),
         })?;
     let body: Envelope = res
         .body_mut()
         .read_json()
-        .map_err(|_| "Unerwartete Antwort von Steam.".to_string())?;
+        .map_err(|_| "Unexpected response from Steam.".to_string())?;
 
     // Ohne "games" ist das Profil (Spieldetails) privat oder das Konto hat keine Spiele.
     let games = body.response.games.ok_or_else(|| {
-        "Steam liefert keine Spiele. Stell in deinem Steam-Profil unter Privatsphäre die Spieldetails auf „Öffentlich“."
+        "Steam returned no games. In your Steam profile's privacy settings, set game details to “Public”."
             .to_string()
     })?;
 

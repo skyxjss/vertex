@@ -131,10 +131,10 @@
       </div>
     {/each}
   {:else if error}
-    <p class="empty" in:fade={{ duration: dur.base() }}>Scan fehlgeschlagen: {error}</p>
+    <p class="empty" in:fade={{ duration: dur.base() }}>Scan failed: {error}</p>
   {:else if !loading}
     <div class="empty" in:fade={{ duration: dur.base() }}>
-      <p>Keine Spiele gefunden.</p>
+      <p>No games found.</p>
       <button class="btn ghost" onclick={onLibrary}>Open library</button>
     </div>
   {/if}

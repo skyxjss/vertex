@@ -125,8 +125,8 @@
         </div>
 
         <p class="hint">
-          Cover: am besten ein Hochformat-Bild (z. B. 600 × 900). Spielzeit wird erfasst, solange ein Programm aus diesem
-          Ordner läuft.
+          Cover: a portrait image works best (e.g. 600 × 900). Playtime is tracked while any program from this folder
+          is running.
         </p>
       </div>
     </div>

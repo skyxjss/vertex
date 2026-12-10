@@ -98,7 +98,7 @@
         <div class="row">
           <div>
             <div class="title">Start page</div>
-            <div class="desc">Was Vertex beim Start zeigt.</div>
+            <div class="desc">What Vertex shows when it starts.</div>
           </div>
           <Chips options={startViews} bind:value={prefs.startView} label="Start page" />
         </div>
@@ -106,7 +106,7 @@
         <div class="row">
           <div>
             <div class="title">Minimize when a game starts</div>
-            <div class="desc">Vertex geht nach „Play“ aus dem Weg.</div>
+            <div class="desc">Vertex gets out of the way after “Play”.</div>
           </div>
           <button class="switch" role="switch" aria-checked={prefs.minimizeOnLaunch} aria-label="Minimize when a game starts" onclick={() => (prefs.minimizeOnLaunch = !prefs.minimizeOnLaunch)}>
             <span></span>
@@ -116,7 +116,7 @@
         <div class="row">
           <div>
             <div class="title">Animations</div>
-            <div class="desc">„System“ folgt der Windows-Einstellung, „Reduced“ schaltet Bewegung ab.</div>
+            <div class="desc">“System” follows the Windows setting, “Reduced” turns motion off.</div>
           </div>
           <Chips options={motions} bind:value={prefs.motion} label="Animations" />
         </div>
@@ -125,7 +125,7 @@
           <div>
             <div class="title">Track playtime</div>
             <div class="desc">
-              Schreibt lokal mit, wann und wie lange du spielst (solange Vertex läuft). Grundlage für Activity.
+              Records locally when and how long you play (while Vertex is running). Powers the Activity page.
             </div>
           </div>
           <button class="switch" role="switch" aria-checked={settings?.trackPlaytime ?? true} aria-label="Track playtime" disabled={!settings} onclick={toggleTracking}>
@@ -144,7 +144,7 @@
         <div class="row">
           <div>
             <div class="title">Vertex {version}</div>
-            <div class="desc">Leichter Game-Launcher für Windows. Tauri, Rust und Svelte.</div>
+            <div class="desc">Lightweight game launcher for Windows. Tauri, Rust and Svelte.</div>
           </div>
         </div>
         <div class="row">
@@ -162,12 +162,12 @@
                 {epic.found.length} {epic.found.length === 1 ? 'game' : 'games'} found{epic.found.length ? `: ${epic.found.join(', ')}` : ''}
               </div>
               <div class="desc mono small">
-                {#each epic.dataDirs as [p, n]}<div>{p} · {n < 0 ? 'fehlt' : `${n} Manifeste`}</div>{/each}
-                {#each epic.installedList as [p, n]}<div>{p} · {n < 0 ? 'unlesbar' : `${n} Einträge`}</div>{/each}
-                {#each epic.skipped as s}<div>übersprungen: {s}</div>{/each}
+                {#each epic.dataDirs as [p, n]}<div>{p} · {n < 0 ? 'missing' : `${n} manifests`}</div>{/each}
+                {#each epic.installedList as [p, n]}<div>{p} · {n < 0 ? 'unreadable' : `${n} entries`}</div>{/each}
+                {#each epic.skipped as s}<div>Skipped: {s}</div>{/each}
               </div>
             {:else}
-              <div class="desc">Wird geprüft…</div>
+              <div class="desc">Checking…</div>
             {/if}
           </div>
           <button class="btn" onclick={copyReport} disabled={!epic}>{copied ? 'Copied' : 'Copy report'}</button>
@@ -176,8 +176,8 @@
           <div>
             <div class="title">Privacy</div>
             <div class="desc">
-              Spielzeit und Einstellungen bleiben auf diesem PC. Netzwerk nur für Steam-Bilder und, mit API-Key, die
-              Steam-Bibliothek.
+              Playtime and settings stay on this PC. The network is only used for Steam images and, with an API key,
+              your Steam library.
             </div>
           </div>
         </div>

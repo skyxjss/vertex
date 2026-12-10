@@ -35,14 +35,14 @@ fn norm(p: &str) -> String {
 
 fn target_for(app: &AppHandle, id: &str) -> Result<Target, String> {
     if id.starts_with("custom:") {
-        let c = custom::list(app).into_iter().find(|c| c.id == id).ok_or("Spiel nicht gefunden.")?;
+        let c = custom::list(app).into_iter().find(|c| c.id == id).ok_or("Game not found.")?;
         return Ok(Target::Exe(norm(&c.exe)));
     }
     let game = custom::scan_all(app)
         .into_iter()
         .find(|g| g.id == id && g.installed && g.store != Store::Custom)
-        .ok_or("Spiel ist nicht installiert.")?;
-    dir_target(&game.install_dir).ok_or_else(|| "Installationsordner ist zu allgemein, Beenden abgebrochen.".into())
+        .ok_or("Game is not installed.")?;
+    dir_target(&game.install_dir).ok_or_else(|| "Install folder is too general, stop cancelled.".into())
 }
 
 /// Nur Ordner, die eindeutig zu einem Spiel gehören: mindestens zwei Ebenen unter dem Laufwerk,
@@ -110,7 +110,7 @@ pub fn stop(app: &AppHandle, id: &str, force: bool) -> Result<usize, String> {
         .args(&args)
         .creation_flags(CREATE_NO_WINDOW)
         .output()
-        .map_err(|e| format!("taskkill nicht verfügbar: {e}"))?;
+        .map_err(|e| format!("taskkill not available: {e}"))?;
     Ok(pids.len())
 }
 

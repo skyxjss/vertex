@@ -35,7 +35,7 @@
       key = '';
       message = {
         ok: true,
-        text: apiKey === '' ? 'API-Key entfernt. Zurück zu den lokalen Steam-Dateien.' : 'Gespeichert. Steam-Bibliothek wird geladen …'
+        text: apiKey === '' ? 'API key removed. Back to the local Steam files.' : 'Saved. Loading your Steam library…'
       };
       onSteamChange();
     } catch (e) {
@@ -50,10 +50,9 @@
   <div class="head">
     <h2>Steam library</h2>
     <p class="desc">
-      Zeigt auch Spiele aus deiner Steam-Bibliothek, die nicht installiert sind. Ohne Key liest Vertex sie aus
-      den lokalen Steam-Dateien; das findet nur Spiele, die du schon gestartet oder angesehen hast. Mit einem
-      persönlichen Steam-Web-API-Key ist die Liste vollständig. Der Key bleibt auf diesem PC und wird nur an
-      api.steampowered.com gesendet.
+      Also shows games from your Steam library that are not installed. Without a key Vertex reads them from the
+      local Steam files, which only finds games you have already launched or viewed. With a personal Steam Web
+      API key the list is complete. The key stays on this PC and is only sent to api.steampowered.com.
     </p>
   </div>
 
@@ -83,7 +82,7 @@
           {/each}
         </div>
       {:else}
-        <p class="hint">Kein Steam-Konto auf diesem PC gefunden.</p>
+        <p class="hint">No Steam account found on this PC.</p>
       {/if}
     </div>
 
@@ -106,8 +105,8 @@
         {/if}
       </div>
       <p class="hint">
-        Key erstellen auf <span class="mono">steamcommunity.com/dev/apikey</span> (als Domain z. B. „localhost“ eintragen).
-        Im Steam-Profil müssen unter Privatsphäre die Spieldetails öffentlich sein.
+        Create a key at <span class="mono">steamcommunity.com/dev/apikey</span> (enter e.g. “localhost” as the domain).
+        In your Steam profile's privacy settings, game details must be public.
       </p>
     </div>
 
@@ -116,8 +115,8 @@
     {:else if settings}
       <p class="status" class:error={!!ownedError} in:fade={{ duration: dur.base(), easing: ease }}>
         {#if ownedError}{ownedError}
-        {:else if ownedSource === 'api'}{ownedCount} Spiele in der Steam-Bibliothek (vollständig über die Web API).
-        {:else}Ohne API-Key: {ownedCount} Spiele aus den lokalen Steam-Dateien. Nie gestartete Spiele fehlen.{/if}
+        {:else if ownedSource === 'api'}{ownedCount} games in your Steam library (complete, via the Web API).
+        {:else}Without an API key: {ownedCount} games from the local Steam files. Games never launched are missing.{/if}
       </p>
     {/if}
   </div>

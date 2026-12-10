@@ -230,7 +230,7 @@ export const epicReport = (): Promise<EpicReport> =>
         installedList: [['C:\\ProgramData\\Epic\\UnrealEngineLauncher\\LauncherInstalled.dat', 3]],
         catalogItems: 139,
         found: ['Fortnite', 'Rocket League'],
-        skipped: ['UE_5.4: kein Spiel (Engine/Tool)']
+        skipped: ['UE_5.4: not a game (engine/tool)']
       });
 
 /** Plain-text report to paste into a bug report. */

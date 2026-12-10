@@ -53,7 +53,7 @@
   disabled={phase === 'closing'}
   onclick={stop}
   aria-label="{label} {game.title}"
-  title={phase === 'force' ? `${game.title} reagiert nicht – hart beenden (nicht gespeicherter Fortschritt geht verloren)` : `${game.title} beenden`}
+  title={phase === 'force' ? `${game.title} is not responding – force quit (unsaved progress will be lost)` : `Quit ${game.title}`}
 >
   <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" /></svg>
   {#if !compact || phase !== 'idle'}<span>{label}</span>{/if}

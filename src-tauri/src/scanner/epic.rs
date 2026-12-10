@@ -59,7 +59,7 @@ pub fn scan_with_report() -> (Vec<Game>, Report) {
         for path in items {
             let file = path.file_name().unwrap_or_default().to_string_lossy().to_string();
             let Some(v) = read_json(&path) else {
-                report.skipped.push(format!("{file}: nicht lesbar"));
+                report.skipped.push(format!("{file}: unreadable"));
                 continue;
             };
             match from_manifest(&v, &catalog) {
@@ -161,9 +161,9 @@ fn is_tool(app_name: &str, categories: &[String]) -> bool {
 }
 
 fn from_manifest(v: &Value, catalog: &HashMap<String, CatalogItem>) -> Result<Game, &'static str> {
-    let app = str_of(v, "AppName").ok_or("ohne AppName")?;
+    let app = str_of(v, "AppName").ok_or("no AppName")?;
     if v.get("bIsIncompleteInstall").and_then(Value::as_bool).unwrap_or(false) {
-        return Err("Installation unvollständig");
+        return Err("installation incomplete");
     }
     // DLCs verweisen auf ein anderes Hauptspiel.
     if str_of(v, "MainGameAppName").is_some_and(|m| m != app) {
@@ -175,11 +175,11 @@ fn from_manifest(v: &Value, catalog: &HashMap<String, CatalogItem>) -> Result<Ga
         .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
         .unwrap_or_default();
     if is_tool(app, &categories) {
-        return Err("kein Spiel (Engine/Tool)");
+        return Err("not a game (engine/tool)");
     }
-    let dir = str_of(v, "InstallLocation").ok_or("ohne Installationsordner")?;
+    let dir = str_of(v, "InstallLocation").ok_or("no install folder")?;
     if !Path::new(dir).is_dir() {
-        return Err("Installationsordner fehlt (Laufwerk getrennt?)");
+        return Err("install folder missing (drive disconnected?)");
     }
     let item = str_of(v, "CatalogItemId").and_then(|id| catalog.get(id));
     let title = str_of(v, "DisplayName").or(item.map(|i| i.title.as_str())).unwrap_or(app);
@@ -187,15 +187,15 @@ fn from_manifest(v: &Value, catalog: &HashMap<String, CatalogItem>) -> Result<Ga
 }
 
 fn from_installed(e: &Value, catalog: &HashMap<String, CatalogItem>) -> Result<Game, &'static str> {
-    let app = str_of(e, "AppName").ok_or("ohne AppName")?;
+    let app = str_of(e, "AppName").ok_or("no AppName")?;
     let item = str_of(e, "ItemId").and_then(|id| catalog.get(id));
     let categories = item.map(|i| i.categories.clone()).unwrap_or_default();
     if is_tool(app, &categories) {
-        return Err("kein Spiel (Engine/Tool)");
+        return Err("not a game (engine/tool)");
     }
-    let dir = str_of(e, "InstallLocation").ok_or("ohne Installationsordner")?;
+    let dir = str_of(e, "InstallLocation").ok_or("no install folder")?;
     if !Path::new(dir).is_dir() {
-        return Err("Installationsordner fehlt (Laufwerk getrennt?)");
+        return Err("install folder missing (drive disconnected?)");
     }
     // Ohne Katalog bleibt nur der Ordnername als Titel.
     let folder = Path::new(dir).file_name().map(|f| f.to_string_lossy().to_string());

@@ -24,7 +24,7 @@
       <span style:bottom="50%">{maxHours / 2} h</span>
     </div>
     {#if avg > 0}
-      <div class="avg" style:bottom="{(avg / (maxHours * 60)) * 100}%" aria-hidden="true"><span>Ø {duration(avg)}</span></div>
+      <div class="avg" style:bottom="{(avg / (maxHours * 60)) * 100}%" aria-hidden="true"><span>avg {duration(avg)}</span></div>
     {/if}
     {#each bars as b, i}
       <div

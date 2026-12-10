@@ -35,7 +35,7 @@ export const steamAccounts = (): Promise<SteamAccount[]> =>
 /** apiKey: undefined = unverändert, '' = entfernen. */
 export async function saveSteamSettings(apiKey: string | undefined, steamId: string) {
   if (isTauri()) return invoke<void>('save_steam_settings', { apiKey: apiKey ?? null, steamId });
-  if (apiKey && !/^[0-9a-f]{32}$/i.test(apiKey.trim())) throw 'Ein Steam-API-Key hat 32 Zeichen (0-9, A-F).';
+  if (apiKey && !/^[0-9a-f]{32}$/i.test(apiKey.trim())) throw 'A Steam API key has 32 characters (0-9, A-F).';
   const cur = browserSettings();
   localStorage.setItem(LS, JSON.stringify({ steamId, hasSteamKey: apiKey === undefined ? cur.hasSteamKey : !!apiKey }));
 }

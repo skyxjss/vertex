@@ -76,7 +76,7 @@
 
 {#if !tracking}
   <p class="note" in:fly|global={rise()}>
-    Spielzeit-Tracking ist aus. <button onclick={onSettings}>In den Settings einschalten</button>
+    Playtime tracking is off. <button onclick={onSettings}>Turn it on in Settings</button>
   </p>
 {/if}
 
@@ -144,10 +144,10 @@
   </section>
 {:else}
   <section class="card intro" in:fly|global={rise()}>
-    <h2>Noch keine Spielzeit aufgezeichnet</h2>
+    <h2>No playtime recorded yet</h2>
     <p>
-      Vertex merkt sich ab jetzt, wann und wie lange du spielst, solange Vertex läuft. Hier erscheinen dann
-      Kalender, Tagesverlauf, Top-Spiele und alle Sitzungen.
+      From now on Vertex records when and how long you play, as long as Vertex is running. The calendar, daily
+      playtime, top games and all sessions will show up here.
     </p>
   </section>
 {/if}
@@ -165,7 +165,7 @@
         </button>
       {/each}
     </div>
-    <p class="note small">{storeName('steam')} zählt die Gesamtzeit selbst; Vertex zeichnet zusätzlich einzelne Sitzungen auf.</p>
+    <p class="note small">{storeName('steam')} tracks total playtime itself; Vertex also records individual sessions.</p>
   </section>
 {/if}
 

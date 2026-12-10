@@ -28,9 +28,9 @@ pub fn app_details(app_id: &str) -> Result<AppDetails, String> {
         .query("appids", app_id)
         .query("l", "english")
         .call()
-        .map_err(|_| "Steam-Store nicht erreichbar.".to_string())?;
-    let body: Value = res.body_mut().read_json().map_err(|_| "Unerwartete Antwort vom Steam-Store.".to_string())?;
-    parse(&body, app_id).ok_or_else(|| "Keine Store-Infos für dieses Spiel.".to_string())
+        .map_err(|_| "Steam store not reachable.".to_string())?;
+    let body: Value = res.body_mut().read_json().map_err(|_| "Unexpected response from the Steam store.".to_string())?;
+    parse(&body, app_id).ok_or_else(|| "No store info for this game.".to_string())
 }
 
 fn parse(body: &Value, app_id: &str) -> Option<AppDetails> {

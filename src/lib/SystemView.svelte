@@ -89,7 +89,7 @@
 <section in:fly|global={rise(stagger(0))}>
   <h2>Hardware</h2>
   {#if infoError}
-    <p class="note">Hardware-Infos konnten nicht gelesen werden: {infoError}</p>
+    <p class="note">Could not read hardware info: {infoError}</p>
   {:else}
     <div class="grid">
       <article class="card">
@@ -224,7 +224,7 @@
         </div>
       {/each}
     </div>
-    <p class="note">Spielzeit und „zuletzt gespielt“ liefert bisher nur Steam.</p>
+    <p class="note">Playtime and “last played” currently come from Steam only.</p>
   {/if}
 </section>
 {/if}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { fade, fly } from 'svelte/transition';
-  import { heroUrl, wideUrl, logoUrl, launchGame, playedAgo, formatPlaytime, formatBytes, type Game } from './games';
+  import { heroUrl, wideUrl, logoUrl, launchGame, gameRunning, playedAgo, formatPlaytime, formatBytes, type Game } from './games';
+  import StopButton from './StopButton.svelte';
   import { favorites } from './favorites.svelte';
   import { trimmedLogo } from './trim';
   import { dur, ease, heroStagger } from './motion';
@@ -26,6 +27,21 @@
       .then((url) => (logos[g.id] = url))
       .catch(() => (logos[g.id] = ''));
   });
+
+  // Play turns into Stop while the hero game runs (checked every 5 s, and soon after Play).
+  let running = $state(false);
+  const check = () => game && gameRunning(game).then((r) => (running = r)).catch(() => {});
+  $effect(() => {
+    game?.id;
+    running = false;
+    check();
+    const id = setInterval(check, 5000);
+    return () => clearInterval(id);
+  });
+  async function play(g: Game) {
+    await launchGame(g);
+    for (const ms of [1500, 4000, 8000]) setTimeout(check, ms);
+  }
 
   const art = (g: Game) => (artFailed[g.id] ? wideUrl(g) : heroUrl(g) ?? wideUrl(g));
   const stats = $derived(
@@ -94,7 +110,10 @@
         {/if}
 
         <div class="actions" in:fly|global={enter(2)}>
-          <button class="btn play" onclick={() => launchGame(g)}>
+          {#if running}
+            <StopButton game={g} large onStopped={() => (running = false)} />
+          {:else}
+          <button class="btn play" onclick={() => play(g)}>
             {#if g.installed}
               <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg>
               Play
@@ -103,6 +122,7 @@
               Install
             {/if}
           </button>
+          {/if}
           <button class="btn ghost" class:on={favorites.has(g.id)} aria-pressed={favorites.has(g.id)} onclick={() => favorites.toggle(g.id)}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill={favorites.has(g.id) ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z" /></svg>
             {favorites.has(g.id) ? 'Favorited' : 'Favorite'}

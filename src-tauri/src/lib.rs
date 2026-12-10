@@ -3,6 +3,7 @@ mod scanner;
 mod settings;
 mod steam_store;
 mod steam_web;
+mod stop;
 mod system;
 mod tracker;
 
@@ -248,6 +249,22 @@ async fn custom_remove(app: AppHandle, id: String) -> Result<(), String> {
     .map_err(|e| e.to_string())?
 }
 
+/// Läuft das Spiel gerade (unabhängig vom Tracking)?
+#[tauri::command]
+async fn game_running(app: AppHandle, id: String) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || stop::is_running(&app, &id))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Beendet ein laufendes Spiel: normal (Schließen-Nachricht) oder mit `force` hart.
+#[tauri::command]
+async fn stop_game(app: AppHandle, id: String, force: bool) -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(move || stop::stop(&app, &id, force))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Was der Epic-Scan gefunden und übersprungen hat (Settings > About).
 #[tauri::command]
 async fn epic_report() -> Result<scanner::epic::Report, String> {
@@ -316,7 +333,9 @@ pub fn run() {
             pick_image,
             custom_add,
             custom_update,
-            custom_remove
+            custom_remove,
+            game_running,
+            stop_game
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -158,6 +158,7 @@ export function mergeLibrary(installed: Game[], owned: Game[]): Game[] {
 export async function launchGame(g: Game) {
   if (!g.installed) return installGame(g);
   if (isTauri()) await invoke('launch_game', { id: g.id });
+  else browserRunning.add(g.id);
   if (prefs.minimizeOnLaunch) await minimizeWindow();
 }
 
@@ -288,4 +289,19 @@ export async function removeCustomGame(id: string) {
   if (isTauri()) return invoke<void>('custom_remove', { id });
   const i = browserCustom.findIndex((x) => x.id === id);
   if (i >= 0) browserCustom.splice(i, 1);
+}
+
+// ---------- Running games: detect and stop ----------
+
+/** Browser preview only: "running" after Play until stopped. */
+const browserRunning = new Set<string>();
+
+/** Is a process of this game running right now (independent of playtime tracking)? */
+export const gameRunning = (g: Game): Promise<boolean> =>
+  isTauri() ? invoke<boolean>('game_running', { id: g.id }) : Promise.resolve(browserRunning.has(g.id));
+
+/** Ask the game to close (like clicking X); `force` ends it hard. */
+export async function stopGame(g: Game, force = false): Promise<void> {
+  if (isTauri()) await invoke<number>('stop_game', { id: g.id, force });
+  else browserRunning.delete(g.id);
 }

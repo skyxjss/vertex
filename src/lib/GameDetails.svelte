@@ -17,6 +17,7 @@
     storePageUrl,
     openInstallDir,
     removeCustomGame,
+    gameRunning,
     type Game,
     type StoreDetails
   } from './games';
@@ -25,6 +26,7 @@
   import { trimmedLogo } from './trim';
   import { duration, type Session } from './playtime';
   import { dur, ease } from './motion';
+  import StopButton from './StopButton.svelte';
 
   let { game, sessions, onClose }: { game: Game; sessions: Session[]; onClose: () => void } = $props();
 
@@ -56,6 +58,22 @@
     onClose();
     opener?.focus?.();
   }
+  // Running state straight from the processes (works without tracking too), checked every 3 s.
+  let running = $state(false);
+  const checkRunning = () => gameRunning(game).then((r) => (running = r)).catch(() => {});
+  $effect(() => {
+    game.id;
+    running = false;
+    checkRunning();
+    const id = setInterval(checkRunning, 3000);
+    return () => clearInterval(id);
+  });
+  async function play() {
+    await launchGame(game);
+    // Games need a moment to start; check a few times soon after.
+    for (const ms of [1500, 4000, 8000]) setTimeout(checkRunning, ms);
+  }
+
   // Own games: remove asks once more before it happens.
   let confirmRemove = $state(false);
   $effect(() => {
@@ -148,15 +166,19 @@
 
   <div class="body">
     <div class="actions">
-      <button class="btn primary" onclick={() => launchGame(game)}>
+      {#if running}
+        <StopButton {game} onStopped={() => (running = false)} />
+      {:else}
+      <button class="btn primary" onclick={play}>
         {#if game.installed}
           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg>
-          {playing ? 'Playing' : 'Play'}
+          Play
         {:else}
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
           Install
         {/if}
       </button>
+      {/if}
       <button class="btn" class:on={favorites.has(game.id)} aria-pressed={favorites.has(game.id)} onclick={() => favorites.toggle(game.id)}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill={favorites.has(game.id) ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z" /></svg>
         {favorites.has(game.id) ? 'Favorited' : 'Favorite'}
@@ -188,7 +210,7 @@
     <div class="tags">
       <span class="tag">{storeName(game.store)}</span>
       <span class="tag">{game.installed ? 'Installed' : 'Not installed'}</span>
-      {#if playing}<span class="tag live"><span class="dot"></span>Playing now</span>{/if}
+      {#if running || playing}<span class="tag live"><span class="dot"></span>Playing now</span>{/if}
       {#each info?.genres ?? [] as genre}<span class="tag">{genre}</span>{/each}
     </div>
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { fly } from 'svelte/transition';
   import GameIcon from './GameIcon.svelte';
+  import StopButton from './StopButton.svelte';
   import PlayHeatmap from './PlayHeatmap.svelte';
   import DailyBars from './DailyBars.svelte';
   import { playedAgo, formatPlaytime, storeName, type Game, type Store } from './games';
@@ -67,6 +68,7 @@
         <GameIcon game={gameFor(s.gameId, s.title)} size={28} round />
         <span class="dot" aria-hidden="true"></span>
         <span><strong>{s.title}</strong> · playing for {duration((s.end - s.start) / 60)}</span>
+        <StopButton game={gameFor(s.gameId, s.title)} compact />
       </div>
     {/each}
   </div>

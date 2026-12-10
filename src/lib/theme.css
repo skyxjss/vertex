@@ -1,0 +1,107 @@
+/*
+ * Vertex design tokens: the only place for colors, spacing, radii and motion.
+ * motion.ts reads the motion tokens from here at runtime, so Svelte transitions
+ * and CSS transitions always share the same durations and easing.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces: pure black, monochrome. Covers are the only color in the UI. */
+  --bg: #000000;
+  --surface-1: #0a0a0a;
+  --surface-2: #111111;
+
+  /* Text */
+  --text: #fafafa;
+  --text-2: #a1a1a1;
+  --text-3: #525252;
+
+  /* White overlays */
+  --border: rgb(255 255 255 / 0.07);
+  --border-strong: rgb(255 255 255 / 0.2);
+  --hover: rgb(255 255 255 / 0.05);
+  --active: rgb(255 255 255 / 0.1);
+  --focus: rgb(255 255 255 / 0.4);
+  --shimmer: rgb(255 255 255 / 0.05);
+
+  /* Primary action: white with black text */
+  --primary: #fafafa;
+  --primary-hover: #e5e5e5;
+  --on-primary: #000000;
+
+  /* Spacing: 8px grid (--space-half only for hairline gaps) */
+  --space-half: 4px;
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 48px;
+  --space-8: 64px;
+
+  /* Radii */
+  --radius-card: 12px;
+  --radius-button: 10px;
+  --radius-pill: 999px;
+
+  /* Typography */
+  --font: 'Inter Variable', Inter, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --tracking-tight: -0.025em;
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-slow: 300ms;
+  --stagger: 30ms;
+  --kenburns: 24s;
+
+  /* Shadow for lifted cards */
+  --shadow-lift: 0 16px 32px -12px rgb(0 0 0 / 0.9), 0 0 0 1px var(--border-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+    --stagger: 0ms;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0ms !important;
+  }
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--active);
+}
+
+.scroll::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}

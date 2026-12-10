@@ -13,8 +13,12 @@
     "windows": [
       {
         "title": "Vertex",
-        "width": 800,
-        "height": 600
+        "width": 1400,
+        "height": 880,
+        "minWidth": 1000,
+        "minHeight": 640,
+        "center": true,
+        "backgroundColor": "#060d0e"
       }
     ],
     "security": {

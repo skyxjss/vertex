@@ -1,8 +1,8 @@
 # Vertex
 
-Lightweight game launcher für Windows (Tauri + Rust + Svelte). Bündelt Spiele aus Steam, Epic u. a. in einem Menü.
+A lightweight game launcher for Windows (Tauri + Rust + Svelte). Brings games from Steam, Epic and anywhere else together in one place.
 
-## Entwicklung
+## Development
 ```
 npm install
 npm run tauri dev
@@ -12,13 +12,13 @@ npm run tauri dev
 ```
 npm run tauri build
 ```
-Ergebnis: `src-tauri/target/release/vertex.exe` und Installer unter `src-tauri/target/release/bundle/`.
+Output: `src-tauri/target/release/vertex.exe` and installers in `src-tauri/target/release/bundle/`.
 
-## Änderungen
-Siehe [CHANGELOG.md](CHANGELOG.md).
+## Changes
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## Roadmap
-1. Grundgerüst + UI (Dummy-Daten) ✅
-2. Spiele-Erkennung in Rust (Steam, Epic) ✅
-3. Starten, Cover, Last Played ✅
-4. Manuelle Einträge ✅, Installer ✅, GOG, Auto-Update
+1. Scaffold + UI (dummy data) ✅
+2. Game detection in Rust (Steam, Epic) ✅
+3. Launching, covers, last played ✅
+4. Manual entries ✅, installer ✅, GOG, auto-update

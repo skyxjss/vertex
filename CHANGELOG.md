@@ -1,58 +1,58 @@
-# Update-Log
+# Changelog
 
-Alle wichtigen Änderungen an Vertex. Neueste Version oben.
+All notable changes to Vertex. Newest version first.
 
 ## [0.1.0] – 2026-12-10
 
-Erste lauffähige Version: Bibliothek aus Steam, Epic und eigenen Spielen, Spielzeit-Tracking und ein komplett neues Design.
+First working release: a library built from Steam, Epic and your own games, playtime tracking and a completely new design.
 
-### Bibliothek
-- **Steam:** installierte Spiele werden automatisch erkannt. Nicht installierte kommen aus lokalen Steam-Dateien oder, mit eigenem API-Key, vollständig über die Steam Web API.
-- **Epic Games:** Erkennung über die Launcher-Manifeste, mit der Installationsliste des Launchers als Rückfall. Datenordner aus Registry und `%ProgramData%`.
-- **Eigene Spiele:** über „Add game“ eine beliebige `.exe` hinzufügen (z. B. Minecraft), mit eigenem Namen und Cover-Bild.
-- **Artwork:** Cover, Breitbild, Hintergrund, Logo und Icons für Steam- und Epic-Spiele, auch für neuere Steam-Spiele.
-- **Filter und Sortierung:** Favoriten, Steam, Epic, „Other“, installiert oder nicht; sortieren nach Name, zuletzt gespielt, Spielzeit und Größe.
-- **Favoriten:** eigener Filter, eigene Reihe oben in der Library und ein Stern auf dem Cover.
-- **Reihen** („Last Played“, „Most Played“, „Favorites“) lassen sich horizontal scrollen: Pfeile am Rand, mit der Maus ziehen, Trackpad oder Shift + Mausrad.
+### Library
+- **Steam:** installed games are detected automatically. Games that are not installed come from local Steam files or, with your own API key, in full from the Steam Web API.
+- **Epic Games:** detected from the launcher manifests, with the launcher's install list as a fallback. The data folder is read from the registry and `%ProgramData%`.
+- **Your own games:** add any `.exe` with "Add game" (e.g. Minecraft), with your own name and cover image.
+- **Artwork:** covers, wide images, backgrounds, logos and icons for Steam and Epic games, including newer Steam games.
+- **Filters and sorting:** favorites, Steam, Epic, "Other", installed or not; sort by name, last played, playtime and size.
+- **Favorites:** their own filter, their own row at the top of the library and a star on the cover.
+- **Rows** ("Last Played", "Most Played", "Favorites") scroll sideways: arrows at the edges, drag with the mouse, trackpad or Shift + mouse wheel.
 
-### Spiele starten und beenden
-- **Play** startet über Steam, Epic oder direkt die `.exe`; nicht installierte Steam-Spiele öffnen den Installationsdialog.
-- **Stop:** solange ein Spiel läuft, wird aus Play „Stop“. Zuerst wird normal geschlossen (das Spiel kann speichern), reagiert es nicht, gibt es „Force quit“.
-- **Info-Fenster** per Klick auf ein Spiel: Beschreibung, Genres, Entwickler, Release und Metacritic (aus dem Steam-Store), Spielzeit, Größe, Installationsordner, Store-Seite, Bearbeiten und Entfernen bei eigenen Spielen.
-- Option: Vertex beim Spielstart minimieren.
+### Launching and stopping games
+- **Play** launches through Steam, Epic or the `.exe` directly; Steam games that are not installed open the install dialog.
+- **Stop:** while a game is running, Play turns into "Stop". Vertex first closes the game normally (so it can save); if it does not respond, "Force quit" appears.
+- **Info window** when you click a game: description, genres, developer, release date and Metacritic score (from the Steam store), playtime, size, install folder, store page, plus edit and remove for your own games.
+- Option: minimize Vertex when a game starts.
 
-### Spielzeit und Activity
-- **Lokales Spielzeit-Tracking:** Vertex erkennt laufende Spiele an ihren Prozessen und speichert jede Sitzung auf dem PC. Abstürze oder Beenden während eines Spiels werden beim nächsten Start nachgetragen.
-- **Activity-Seite:**
-  - „Playing now“ mit Stop-Knopf
-  - Kennzahlen: heute, 7 und 30 Tage, Spieltage, aktuelle und längste Serie
-  - Kalender der letzten 12 Monate
-  - Spielzeit pro Tag
-  - Top-Spiele
-  - Sitzungsprotokoll nach Tagen
-- „Zuletzt gespielt“ für Spiele, bei denen der Store keine Angabe liefert (z. B. Epic), kommt aus den Vertex-Sitzungen.
+### Playtime and Activity
+- **Local playtime tracking:** Vertex recognizes running games by their processes and saves every session on your PC. Sessions cut off by a crash, or by closing Vertex mid-game, are filled in on the next start.
+- **Activity page:**
+  - "Playing now" with a stop button
+  - Stats: today, 7 and 30 days, days played, current and longest streak
+  - Calendar of the last 12 months
+  - Playtime per day
+  - Top games
+  - Session log grouped by day
+- "Last played" for games whose store provides none (e.g. Epic) comes from Vertex's own sessions.
 
 ### Design
-- Monochromes Schwarz-Design mit eigener Titelleiste, schwebender Navigation und abgestimmten Animationen.
-- **Home** als Vollbild-Hero mit dem Artwork des gewählten Spiels; nach unten scrollen gleitet in die Library, ganz oben nach oben scrollen zurück.
-- Eigenes Vertex-Logo in Titelleiste, Favicon und App-Icon.
-- Suche mit `Ctrl` + `K`.
-- Option für reduzierte Animationen; folgt sonst der Windows-Einstellung.
+- Monochrome black design with a custom title bar, floating navigation and consistent animations.
+- **Home** is a full-screen hero with the selected game's artwork; scrolling down glides into the library, scrolling up at the very top goes back.
+- Vertex logo in the title bar, favicon and app icon.
+- Search with `Ctrl` + `K`.
+- Option to reduce animations; otherwise follows the Windows setting.
 
 ### Settings
-- Tabs **General**, **Steam**, **Hardware**, **Stats** und **About**.
-- **General:** Startseite, Minimieren beim Spielstart, Animationen, Spielzeit-Tracking an/aus.
-- **Steam:** Konto und optionaler API-Key (bleibt lokal).
-- **Hardware:** CPU, GPU, Arbeitsspeicher und Laufwerke mit Live-Auslastung.
-- **Stats:** Kennzahlen und Tabelle aller Spiele.
-- **About:** Version, Ordner der Spielzeit-Daten, Datenschutz, Tastenkürzel und eine Diagnose der Epic-Erkennung zum Kopieren.
+- Tabs **General**, **Steam**, **Hardware**, **Stats** and **About**.
+- **General:** start page, minimize when a game starts, animations, playtime tracking on/off.
+- **Steam:** account and optional API key (stays on your PC).
+- **Hardware:** CPU, GPU, memory and drives with live usage.
+- **Stats:** key figures and a table of all games.
+- **About:** version, playtime data folder, privacy, keyboard shortcuts and a copyable report of the Epic game detection.
 
-### Behoben
-- Animationen liefen in der gebauten App praktisch nicht (Zeitangaben wurden als Millisekunden statt Sekunden gelesen).
-- Spiel-Icons luden nicht (falscher Steam-CDN-Server).
-- Neue App-Icons landeten erst nach einem kompletten Neubau im Programm.
-- Fensterknöpfe waren auf hellen Spielhintergründen kaum zu sehen.
-- Dauerhaft laufende Programme aus der Steam-Bibliothek (z. B. Wallpaper Engine) wurden als Spielzeit gezählt.
+### Fixed
+- Animations barely played in the built app (durations were read as milliseconds instead of seconds).
+- Game icons did not load (wrong Steam CDN server).
+- New app icons only made it into the program after a full rebuild.
+- Window buttons were hard to see on bright game backgrounds.
+- Programs that run all the time from the Steam library (e.g. Wallpaper Engine) were counted as playtime.
 
-### Datenschutz
-Spielzeit, Favoriten und Einstellungen bleiben auf dem PC. Ins Netz gehen nur Bilder von Steam und Epic, Store-Infos (es wird nur die App-ID gesendet) und, mit API-Key, die Abfrage der eigenen Steam-Bibliothek.
+### Privacy
+Playtime, favorites and settings stay on your PC. The only network requests are images from Steam and Epic, store info (only the app ID is sent) and, with an API key, fetching your own Steam library.

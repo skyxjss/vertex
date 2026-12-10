@@ -1,4 +1,5 @@
 mod custom;
+mod pad;
 mod scanner;
 mod settings;
 mod steam_store;
@@ -310,6 +311,7 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             let enabled = settings::load(&handle).track_playtime;
+            pad::start(handle.clone());
             tracker::start(handle, enabled);
             Ok(())
         })

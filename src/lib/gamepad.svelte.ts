@@ -1,8 +1,26 @@
-// Controller support: polls the Gamepad API and moves focus spatially through the UI.
+// Controller support: reads the pad and moves focus spatially through the UI.
+// Desktop app: the state comes from Rust (gilrs, event "gamepad"), because WebView2's Gamepad API is
+// unreliable there. Browser preview: the Gamepad API.
 //
 // D-pad / left stick: move to the nearest focusable element in that direction.
 // A: press · B: back · X: play · Y: favorite · LB/RB: previous/next section.
 // Browsers only report gamepads to the focused window, so a running game never steers Vertex.
+
+import { isTauri } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+
+/** One reading of the pad, the same shape from Rust and from the browser. */
+interface Snapshot {
+  connected: boolean;
+  name: string;
+  buttons: boolean[];
+  axes: number[];
+}
+
+function browserSnapshot(): Snapshot | undefined {
+  const gp = [...(navigator.getGamepads?.() ?? [])].find((g) => g?.connected);
+  return gp ? { connected: true, name: gp.id, buttons: gp.buttons.map((b) => b.pressed), axes: [...gp.axes] } : undefined;
+}
 
 /** Standard mapping (Xbox layout; PlayStation pads map the same positions). */
 const BTN = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, view: 8, menu: 9, up: 12, down: 13, left: 14, right: 15 } as const;
@@ -127,6 +145,8 @@ function setActive(on: boolean) {
 export function startGamepad(h: PadHandlers): () => void {
   const held = new Map<string, number>(); // key → time of next repeat
   let frame = 0; // 0 = not polling
+  let fromRust: Snapshot | undefined; // latest state sent by the backend
+  const read = () => (isTauri() ? (fromRust?.connected ? fromRust : undefined) : browserSnapshot());
 
   const press = (key: string, down: boolean, now: number, repeat: boolean, fire: () => void) => {
     if (!down) {
@@ -145,11 +165,11 @@ export function startGamepad(h: PadHandlers): () => void {
   };
 
   const loop = (now: number) => {
-    const gp = [...(navigator.getGamepads?.() ?? [])].find((g) => g?.connected);
+    const gp = read();
     if (gp) {
       pad.connected = true;
-      pad.name = gp.id;
-      const b = (i: number) => !!gp.buttons[i]?.pressed;
+      pad.name = gp.name;
+      const b = (i: number) => !!gp.buttons[i];
       const [ax = 0, ay = 0] = gp.axes;
       const dz = 0.55;
       const dirs: [Dir, boolean][] = [
@@ -183,9 +203,19 @@ export function startGamepad(h: PadHandlers): () => void {
     if (!frame) frame = requestAnimationFrame(loop);
   };
 
-  // Only poll while a pad is connected. Browsers announce one on its first button press.
-  window.addEventListener('gamepadconnected', start);
-  if ([...(navigator.getGamepads?.() ?? [])].some((g) => g?.connected)) start();
+  // Only run the loop while a pad is connected.
+  let unlisten: (() => void) | undefined;
+  if (isTauri()) {
+    // Rust sends a state on every change (and "released" while Vertex is in the background).
+    listen<Snapshot>('gamepad', (e) => {
+      fromRust = e.payload;
+      if (fromRust.connected) start();
+    }).then((off) => (unlisten = off));
+  } else {
+    // Browsers announce a pad on its first button press.
+    window.addEventListener('gamepadconnected', start);
+    if (browserSnapshot()) start();
+  }
 
   // Mouse or keyboard take over again: hide the pad focus ring and hints.
   const pointer = () => pad.active && setActive(false);
@@ -193,6 +223,7 @@ export function startGamepad(h: PadHandlers): () => void {
   window.addEventListener('mousedown', pointer, { passive: true });
   return () => {
     cancelAnimationFrame(frame);
+    unlisten?.();
     window.removeEventListener('gamepadconnected', start);
     window.removeEventListener('mousemove', pointer);
     window.removeEventListener('mousedown', pointer);

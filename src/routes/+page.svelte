@@ -21,7 +21,12 @@
   let owned = $state<Game[]>([]);
   let ownedSource = $state<'api' | 'local'>('local');
   let ownedError = $state('');
-  const library = $derived(mergeLibrary(games, owned));
+  // Epic stores no "last played" locally: Vertex's own sessions fill the gap (for every store).
+  const library = $derived.by(() => {
+    const last = new Map<string, number>();
+    for (const s of sessions) last.set(s.gameId, Math.max(last.get(s.gameId) ?? 0, s.end));
+    return mergeLibrary(games, owned).map((g) => (!g.lastPlayed && last.has(g.id) ? { ...g, lastPlayed: last.get(g.id) } : g));
+  });
 
   async function loadInstalled() {
     try {

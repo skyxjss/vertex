@@ -207,3 +207,37 @@ export function storeDetails(g: Game): Promise<StoreDetails | undefined> {
 export const storePageUrl = (g: Game) => (g.id.startsWith('steam:') ? `https://store.steampowered.com/app/${g.id.slice(6)}` : '');
 
 export const openInstallDir = (g: Game) => (isTauri() ? invoke<void>('open_install_dir', { id: g.id }) : Promise.resolve());
+
+// ---------- Epic scan diagnostics (Settings > About) ----------
+
+export interface EpicReport {
+  /** [Manifest folder, number of manifests or -1 if missing] */
+  dataDirs: [string, number][];
+  installedList: [string, number][];
+  catalogItems: number;
+  found: string[];
+  skipped: string[];
+}
+
+export const epicReport = (): Promise<EpicReport> =>
+  isTauri()
+    ? invoke<EpicReport>('epic_report')
+    : Promise.resolve({
+        dataDirs: [['C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\Manifests', 2]],
+        installedList: [['C:\\ProgramData\\Epic\\UnrealEngineLauncher\\LauncherInstalled.dat', 3]],
+        catalogItems: 139,
+        found: ['Fortnite', 'Rocket League'],
+        skipped: ['UE_5.4: kein Spiel (Engine/Tool)']
+      });
+
+/** Plain-text report to paste into a bug report. */
+export function formatEpicReport(r: EpicReport) {
+  const lines = ['Vertex: Epic Games scan'];
+  for (const [p, n] of r.dataDirs) lines.push(`Manifests: ${p} → ${n < 0 ? 'missing' : `${n} files`}`);
+  for (const [p, n] of r.installedList) lines.push(`Install list: ${p} → ${n < 0 ? 'unreadable' : `${n} entries`}`);
+  if (!r.installedList.length) lines.push('Install list: not found');
+  lines.push(`Catalog: ${r.catalogItems} items`);
+  lines.push(`Found (${r.found.length}): ${r.found.join(', ') || '–'}`);
+  for (const s of r.skipped) lines.push(`Skipped: ${s}`);
+  return lines.join('\n');
+}

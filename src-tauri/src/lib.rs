@@ -168,6 +168,14 @@ fn steam_install(app: AppHandle, app_id: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Was der Epic-Scan gefunden und übersprungen hat (Settings > About).
+#[tauri::command]
+async fn epic_report() -> Result<scanner::epic::Report, String> {
+    tauri::async_runtime::spawn_blocking(|| scanner::epic::scan_with_report().1)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// Kurzinfos aus dem Steam-Store (Beschreibung, Genres, Entwickler, Release).
 #[tauri::command]
 async fn steam_app_details(app_id: String) -> Result<steam_store::AppDetails, String> {
@@ -220,7 +228,8 @@ pub fn run() {
             set_tracking,
             open_data_dir,
             steam_app_details,
-            open_install_dir
+            open_install_dir,
+            epic_report
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

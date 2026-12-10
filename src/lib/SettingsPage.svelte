@@ -11,6 +11,7 @@
   import SystemView from './SystemView.svelte';
   import { prefs, savePrefs } from './prefs.svelte';
   import { getSettings, type Settings } from './settings';
+  import { epicReport, formatEpicReport, type EpicReport } from './games';
   import { setTracking, openDataDir } from './playtime';
   import { dur, ease, rise } from './motion';
   import type { Game } from './games';
@@ -63,6 +64,19 @@
   getSettings().then((s) => (settings = s));
   let version = $state('');
   if (isTauri()) getVersion().then((v) => (version = v));
+
+  // Epic scan diagnostics, loaded when the About tab opens.
+  let epic = $state<EpicReport>();
+  let copied = $state(false);
+  $effect(() => {
+    if (tab === 'about' && !epic) epicReport().then((r) => (epic = r)).catch(() => {});
+  });
+  async function copyReport() {
+    if (!epic) return;
+    await navigator.clipboard.writeText(formatEpicReport(epic));
+    copied = true;
+    setTimeout(() => (copied = false), 1500);
+  }
 
   async function toggleTracking() {
     if (!settings) return;
@@ -142,6 +156,24 @@
         </div>
         <div class="row">
           <div>
+            <div class="title">Epic Games detection</div>
+            {#if epic}
+              <div class="desc">
+                {epic.found.length} {epic.found.length === 1 ? 'game' : 'games'} found{epic.found.length ? `: ${epic.found.join(', ')}` : ''}
+              </div>
+              <div class="desc mono small">
+                {#each epic.dataDirs as [p, n]}<div>{p} · {n < 0 ? 'fehlt' : `${n} Manifeste`}</div>{/each}
+                {#each epic.installedList as [p, n]}<div>{p} · {n < 0 ? 'unlesbar' : `${n} Einträge`}</div>{/each}
+                {#each epic.skipped as s}<div>übersprungen: {s}</div>{/each}
+              </div>
+            {:else}
+              <div class="desc">Wird geprüft…</div>
+            {/if}
+          </div>
+          <button class="btn" onclick={copyReport} disabled={!epic}>{copied ? 'Copied' : 'Copy report'}</button>
+        </div>
+        <div class="row">
+          <div>
             <div class="title">Privacy</div>
             <div class="desc">
               Spielzeit und Einstellungen bleiben auf diesem PC. Netzwerk nur für Steam-Bilder und, mit API-Key, die
@@ -194,6 +226,10 @@
     font-size: 12px;
     line-height: 1.5;
     color: var(--text-2);
+  }
+  .small {
+    font-size: 11px;
+    color: var(--text-3);
   }
   .mono {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;

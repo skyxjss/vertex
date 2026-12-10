@@ -21,4 +21,4 @@ See [CHANGELOG.md](CHANGELOG.md).
 1. Scaffold + UI (dummy data) ✅
 2. Game detection in Rust (Steam, Epic) ✅
 3. Launching, covers, last played ✅
-4. Manual entries ✅, installer ✅, GOG, auto-update
+4. Manual entries ✅, installer ✅, controller support ✅, GOG, auto-update

@@ -2,6 +2,29 @@
 
 All notable changes to Vertex. Newest version first.
 
+## [0.2.0] – 2026-12-10
+
+Controller support: use Vertex from the couch with a gamepad.
+
+### Controller
+- **Works with Xbox, PlayStation, Nintendo Switch Pro and other controllers** over USB or Bluetooth, no extra software needed. Input is read natively (not through the browser engine), so it works in the desktop app right away.
+- **Navigation:** D-pad or left stick moves the selection to the nearest element in that direction; holding repeats.
+- **Buttons:**
+
+  | Button | Action |
+  |---|---|
+  | A | Select (opens the info window on a game) |
+  | B | Back: closes windows, otherwise returns to Home |
+  | X | Play the selected game |
+  | Y | Favorite on/off |
+  | LB / RB | Switch between Home, Library, Activity and Settings |
+
+- Down on Home leads into the library, like scrolling.
+- **Clear selection ring** that stays visible on bright game art, and **button hints** at the bottom right while the controller is in use (with PlayStation symbols on Sony controllers). Moving the mouse hides both again.
+- **Several input devices connected** (e.g. a wheel next to a gamepad): Vertex follows the controller you pressed last.
+- **Safe while playing:** Vertex only reacts while its window is in front, so a running game never steers the launcher. The selection never lands on a Stop button by itself.
+- Text input (search, names) still needs a keyboard.
+
 ## [0.1.0] – 2026-12-10
 
 First working release: a library built from Steam, Epic and your own games, playtime tracking and a completely new design.

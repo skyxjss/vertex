@@ -5,6 +5,7 @@
   import Cover from '$lib/Cover.svelte';
   import Chips from '$lib/Chips.svelte';
   import Sidebar from '$lib/Sidebar.svelte';
+  import Profile from '$lib/Profile.svelte';
   import { loadGames, heroUrl, storeName, ago, type Game, type Store } from '$lib/games';
   import { dur, ease, rise, stagger } from '$lib/motion';
 
@@ -74,6 +75,9 @@
           <input bind:this={searchEl} type="search" aria-label="Search games" placeholder="Search games" bind:value={query} />
           <kbd>Ctrl K</kbd>
         </label>
+        <div class="account">
+          <Profile />
+        </div>
       </header>
 
       {#if hero}
@@ -137,12 +141,16 @@
   }
 
   /* Header */
+  /* Title | centered search | account */
   .top {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: 1fr minmax(0, 440px) 1fr;
+    align-items: center;
     gap: var(--space-3);
     margin-bottom: var(--space-4);
+  }
+  .account {
+    justify-self: end;
   }
   h1 {
     margin: 0;
@@ -161,8 +169,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-1);
-    width: 320px;
-    max-width: 50%;
+    width: 100%;
     height: 40px;
     padding: 0 var(--space-1) 0 var(--space-2);
     box-sizing: border-box;

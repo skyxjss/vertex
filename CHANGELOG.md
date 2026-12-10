@@ -2,6 +2,12 @@
 
 All notable changes to Vertex. Newest version first.
 
+## [0.2.1] – 2026-12-10
+
+### Changed
+- **The app is now fully in English.** All remaining German texts are translated: hints and empty states, settings descriptions, the Steam API key help, the Epic Games detection report, stop button tooltips, file dialog titles and all error messages.
+- The daily average in the Activity chart is labeled "avg".
+
 ## [0.2.0] – 2026-12-10
 
 Controller support: use Vertex from the couch with a gamepad.

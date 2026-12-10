@@ -1,13 +1,14 @@
 //! Controller-Eingaben aus Rust (gilrs), weil die Gamepad-API der WebView2 in Desktop-Apps unzuverlässig ist.
 //!
-//! Ein Thread liest den ersten verbundenen Controller und schickt bei jeder Änderung den Zustand
+//! Ein Thread liest den Controller, an dem zuletzt eine Taste gedrückt wurde (es können mehrere
+//! Eingabegeräte angeschlossen sein, z. B. ein Lenkrad neben dem Gamepad), und schickt bei jeder Änderung den Zustand
 //! als Event "gamepad" ans Frontend: 17 Knöpfe im Standard-Layout (wie die Web-Gamepad-API) und den
 //! linken Stick. Nur solange das Vertex-Fenster im Vordergrund ist: ein laufendes Spiel steuert Vertex nie.
 
 use std::thread;
 use std::time::Duration;
 
-use gilrs::{Axis, Button, Gilrs};
+use gilrs::{Axis, Button, EventType, GamepadId, Gilrs};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -45,8 +46,12 @@ const MAP: [(usize, Button); 17] = [
     (16, Button::Mode),
 ];
 
-fn read(gilrs: &Gilrs) -> PadState {
-    let Some((_, pad)) = gilrs.gamepads().find(|(_, g)| g.is_connected()) else {
+/// `active`: zuletzt benutzter Controller; ohne ihn der erste verbundene.
+fn read(gilrs: &Gilrs, active: Option<GamepadId>) -> PadState {
+    let pad = active
+        .and_then(|id| gilrs.connected_gamepad(id))
+        .or_else(|| gilrs.gamepads().map(|(_, g)| g).find(|g| g.is_connected()));
+    let Some(pad) = pad else {
         return PadState::default();
     };
     let mut buttons = [false; 17];
@@ -83,10 +88,15 @@ pub fn start(app: AppHandle) {
     thread::spawn(move || {
         let Ok(mut gilrs) = Gilrs::new() else { return };
         let mut last = PadState::default();
+        let mut active: Option<GamepadId> = None;
         loop {
-            // Events abholen, damit gilrs seinen Zustand aktualisiert.
-            while gilrs.next_event().is_some() {}
-            let mut now = read(&gilrs);
+            // Events abholen (aktualisiert gilrs' Zustand); ein Tastendruck macht den Controller zum aktiven.
+            while let Some(ev) = gilrs.next_event() {
+                if matches!(ev.event, EventType::ButtonPressed(..)) {
+                    active = Some(ev.id);
+                }
+            }
+            let mut now = read(&gilrs, active);
             if !focused(&app) {
                 // Im Hintergrund alles "losgelassen" melden, damit nichts hängen bleibt.
                 now.buttons = [false; 17];
@@ -118,7 +128,7 @@ mod tests {
     fn gilrs_starts_on_this_machine() {
         let gilrs = Gilrs::new().expect("gilrs init");
         // Ohne angeschlossenen Controller einfach "nicht verbunden".
-        let s = read(&gilrs);
+        let s = read(&gilrs, None);
         assert_eq!(s.connected, gilrs.gamepads().any(|(_, g)| g.is_connected()));
     }
 }

@@ -1,12 +1,18 @@
-<script lang="ts">
-  let { active = $bindable(0) }: { active?: number } = $props();
+<script lang="ts" module>
+  export type View = 'home' | 'library' | 'system' | 'downloads' | 'settings';
+</script>
 
-  const items: [string, string][] = [
-    ['Home', 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10'],
-    ['Library', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'],
-    ['Downloads', 'M12 4v11M7 10l5 5 5-5M5 20h14'],
-    ['Settings', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4']
+<script lang="ts">
+  let { active = $bindable('home') }: { active?: View } = $props();
+
+  const items: [View, string, string][] = [
+    ['home', 'Home', 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10'],
+    ['library', 'Library', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'],
+    ['system', 'System', 'M7 7h10v10H7zM10 10h4v4h-4zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4'],
+    ['downloads', 'Downloads', 'M12 4v11M7 10l5 5 5-5M5 20h14'],
+    ['settings', 'Settings', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4']
   ];
+  const index = $derived(items.findIndex(([id]) => id === active));
 </script>
 
 <nav aria-label="Main">
@@ -14,10 +20,10 @@
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5l8 14 8-14" /></svg>
   </div>
 
-  <div class="items" style:--i={active}>
+  <div class="items" style:--i={index}>
     <span class="indicator" aria-hidden="true"></span>
-    {#each items as [label, d], i}
-      <button class="item" class:active={active === i} aria-label={label} aria-current={active === i ? 'page' : undefined} onclick={() => (active = i)}>
+    {#each items as [id, label, d]}
+      <button class="item" class:active={active === id} aria-label={label} aria-current={active === id ? 'page' : undefined} onclick={() => (active = id)}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path {d} /></svg>
         <span class="tip" role="tooltip">{label}</span>
       </button>

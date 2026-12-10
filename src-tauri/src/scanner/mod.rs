@@ -14,12 +14,19 @@ pub enum Store {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Game {
     /// Store-eindeutige ID, z. B. "steam:730" oder "epic:Fortnite".
     pub id: String,
     pub title: String,
     pub store: Store,
     pub install_dir: String,
+    /// Größe laut Store-Manifest.
+    pub size_bytes: Option<u64>,
+    /// Unix-Sekunden; nur Steam (localconfig.vdf).
+    pub last_played: Option<i64>,
+    /// Gesamtspielzeit; nur Steam.
+    pub playtime_minutes: Option<u64>,
 }
 
 /// Scannt alle unterstützten Stores. Ein fehlender Store liefert einfach keine Spiele.

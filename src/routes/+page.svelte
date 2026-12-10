@@ -4,9 +4,10 @@
   import Row from '$lib/Row.svelte';
   import Cover from '$lib/Cover.svelte';
   import Chips from '$lib/Chips.svelte';
-  import Sidebar from '$lib/Sidebar.svelte';
+  import Sidebar, { type View } from '$lib/Sidebar.svelte';
+  import SystemView from '$lib/SystemView.svelte';
   import Profile from '$lib/Profile.svelte';
-  import { loadGames, heroUrl, storeName, ago, type Game, type Store } from '$lib/games';
+  import { loadGames, heroUrl, storeName, ago, formatPlaytime, type Game, type Store } from '$lib/games';
   import { dur, ease, rise, stagger } from '$lib/motion';
 
   let games = $state<Game[]>([]);
@@ -23,8 +24,26 @@
 
   let query = $state('');
   let filter = $state<'all' | Store>('all');
-  let nav = $state(0);
+  let view = $state<View>('home');
   let searchEl = $state<HTMLInputElement>();
+  let mainEl = $state<HTMLElement>();
+  const isLibrary = $derived(view === 'home' || view === 'library');
+
+  const titles: Record<View, [string, string?]> = {
+    home: ['Home'],
+    library: ['Library'],
+    system: ['System', 'Hardware and game data'],
+    downloads: ['Downloads', 'Coming soon'],
+    settings: ['Settings', 'Coming soon']
+  };
+
+  // Each view starts at the top.
+  $effect(() => {
+    view;
+    mainEl?.scrollTo({ top: 0 });
+  });
+
+
 
   const visible = $derived(
     games.filter(
@@ -59,20 +78,27 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="app">
-  <Sidebar bind:active={nav} />
+  <Sidebar bind:active={view} />
 
-  <main class="scroll">
+  <main class="scroll" bind:this={mainEl}>
     {#if ready}
       <header class="top" in:fade|global={{ duration: dur.slow(), easing: ease }}>
         <div>
-          <h1>Library</h1>
+          <h1>{titles[view][0]}</h1>
           <p class="sub">
-            {#if loading}Scanning installed games…{:else}{games.length} games installed{/if}
+            {#if titles[view][1]}{titles[view][1]}
+            {:else if loading}Scanning installed games…
+            {:else}{games.length} games installed{/if}
           </p>
         </div>
         <label class="search">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-          <input bind:this={searchEl} type="search" aria-label="Search games" placeholder="Search games" bind:value={query} />
+          <input bind:this={searchEl} type="search" aria-label="Search games" placeholder="Search games" bind:value={query}
+            oninput={() => {
+              // Searching from another view jumps back to the games.
+              if (!isLibrary) view = 'home';
+            }}
+          />
           <kbd>Ctrl K</kbd>
         </label>
         <div class="account">
@@ -80,47 +106,57 @@
         </div>
       </header>
 
-      {#if hero}
-        {#key hero.id}
-          <section class="hero" in:fly|global={rise()}>
-            <div class="kenburns">
-              <Cover src={heroUrl(hero)} title={hero.title} />
+      {#key view}
+        <div class="view" in:fade={{ duration: dur.base(), easing: ease }}>
+          {#if isLibrary}
+            {#if hero}
+              {#key hero.id}
+                <section class="hero" in:fly|global={rise()}>
+                  <div class="kenburns">
+                    <Cover src={heroUrl(hero)} title={hero.title} />
+                  </div>
+                  <div class="hero-body" in:fly|global={rise(stagger(4))}>
+                    <div class="kicker">Jump back in</div>
+                    <h2>{hero.title}</h2>
+                    <div class="facts">
+                      <span>{storeName(hero.store)}</span>
+                      <span>Last played {ago(hero.lastPlayed).toLowerCase()}</span>
+                      {#if hero.playtimeMinutes}<span>{formatPlaytime(hero.playtimeMinutes)} played</span>{/if}
+                    </div>
+                    <div class="actions">
+                      <button class="btn primary">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg>
+                        Play
+                      </button>
+                      <button class="btn ghost">Details</button>
+                    </div>
+                  </div>
+                </section>
+              {/key}
+            {/if}
+
+            <div class="filters" in:fly|global={rise(stagger(2))}>
+              <Chips options={chips} bind:value={filter} />
             </div>
-            <div class="hero-body" in:fly|global={rise(stagger(4))}>
-              <div class="kicker">Jump back in</div>
-              <h2>{hero.title}</h2>
-              <div class="facts">
-                <span>{storeName(hero.store)}</span>
-                <span>Last played {ago(hero.lastPlayed).toLowerCase()}</span>
-                {#if hero.hours}<span>{hero.hours} h played</span>{/if}
-              </div>
-              <div class="actions">
-                <button class="btn primary">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg>
-                  Play
-                </button>
-                <button class="btn ghost">Details</button>
-              </div>
-            </div>
-          </section>
-        {/key}
-      {/if}
 
-      <div class="filters" in:fly|global={rise(stagger(2))}>
-        <Chips options={chips} bind:value={filter} />
-      </div>
+            <Row title="Last Played" games={recent} wide order={1} />
+            <Row title="Steam" games={steam} order={2} />
+            <Row title="Epic Games" games={epic} order={3} />
 
-      <Row title="Last Played" games={recent} wide order={1} />
-      <Row title="Steam" games={steam} order={2} />
-      <Row title="Epic Games" games={epic} order={3} />
-
-      {#if error}
-        <p class="empty" in:fade={{ duration: dur.base() }}>Scan fehlgeschlagen: {error}</p>
-      {:else if !loading && !visible.length}
-        <p class="empty" in:fade={{ duration: dur.base() }}>
-          {query ? `No games match “${query.trim()}”.` : 'Keine Spiele gefunden.'}
-        </p>
-      {/if}
+            {#if error}
+              <p class="empty" in:fade={{ duration: dur.base() }}>Scan fehlgeschlagen: {error}</p>
+            {:else if !loading && !visible.length}
+              <p class="empty" in:fade={{ duration: dur.base() }}>
+                {query ? `No games match “${query.trim()}”.` : 'Keine Spiele gefunden.'}
+              </p>
+            {/if}
+          {:else if view === 'system'}
+            <SystemView {games} {loading} />
+          {:else}
+            <p class="empty">{titles[view][0]} gibt es noch nicht.</p>
+          {/if}
+        </div>
+      {/key}
     {/if}
   </main>
 </div>

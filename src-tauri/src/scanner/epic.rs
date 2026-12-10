@@ -19,6 +19,8 @@ struct Item {
     app_categories: Vec<String>,
     #[serde(default, rename = "bIsIncompleteInstall")]
     is_incomplete_install: bool,
+    #[serde(default)]
+    install_size: Option<u64>,
 }
 
 pub fn scan() -> Vec<Game> {
@@ -50,5 +52,8 @@ fn parse_item(path: &Path) -> Option<Game> {
         title: item.display_name,
         store: Store::Epic,
         install_dir: item.install_location,
+        size_bytes: item.install_size.filter(|&s| s > 0),
+        last_played: None,
+        playtime_minutes: None,
     })
 }

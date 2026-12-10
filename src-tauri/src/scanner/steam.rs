@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -17,6 +17,7 @@ pub fn scan() -> Vec<Game> {
         return Vec::new();
     };
 
+    let activity = activity(&steam_root);
     let mut games = Vec::new();
     let mut seen = HashSet::new();
     for lib in library_folders(&steam_root) {
@@ -30,9 +31,13 @@ pub fn scan() -> Vec<Game> {
             if !(name.starts_with("appmanifest_") && name.ends_with(".acf")) {
                 continue;
             }
-            if let Some(game) = parse_manifest(&entry.path(), &steamapps)
+            if let Some(mut game) = parse_manifest(&entry.path(), &steamapps)
                 && seen.insert(game.id.clone())
             {
+                if let Some(a) = activity.get(&game.id["steam:".len()..]) {
+                    game.last_played = a.last_played;
+                    game.playtime_minutes = a.playtime_minutes;
+                }
                 games.push(game);
             }
         }
@@ -54,7 +59,41 @@ fn parse_manifest(path: &Path, steamapps: &Path) -> Option<Game> {
         title: title.to_string(),
         store: Store::Steam,
         install_dir: install_dir.to_string_lossy().into_owned(),
+        size_bytes: app.str("SizeOnDisk").and_then(|s| s.parse().ok()).filter(|&s| s > 0),
+        last_played: None,
+        playtime_minutes: None,
     })
+}
+
+#[derive(Default, Clone, Copy)]
+struct Activity {
+    last_played: Option<i64>,
+    playtime_minutes: Option<u64>,
+}
+
+/// Zuletzt gespielt und Spielzeit je App-ID aus userdata/<user>/config/localconfig.vdf.
+/// Bei mehreren Steam-Konten auf dem PC gilt jeweils der höchste Wert.
+fn activity(steam_root: &Path) -> HashMap<String, Activity> {
+    let mut out: HashMap<String, Activity> = HashMap::new();
+    let Ok(users) = fs::read_dir(steam_root.join("userdata")) else {
+        return out;
+    };
+    for user in users.flatten() {
+        let file = user.path().join("config").join("localconfig.vdf");
+        let Ok(src) = fs::read_to_string(file) else { continue };
+        let doc = vdf::parse(&src);
+        let apps = ["UserLocalConfigStore", "Software", "Valve", "Steam", "apps"]
+            .iter()
+            .try_fold(&doc, |node, key| node.get(key));
+        let Some(apps) = apps else { continue };
+        for (appid, app) in apps.entries() {
+            let num = |k: &str| app.str(k).and_then(|v| v.parse::<i64>().ok()).filter(|&v| v > 0);
+            let entry = out.entry(appid.clone()).or_default();
+            entry.last_played = entry.last_played.max(num("LastPlayed"));
+            entry.playtime_minutes = entry.playtime_minutes.max(num("Playtime").map(|m| m as u64));
+        }
+    }
+    out
 }
 
 /// Alle Steam-Bibliotheken; die Hauptinstallation ist immer dabei.

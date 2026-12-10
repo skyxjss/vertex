@@ -10,7 +10,10 @@ export interface Game {
   title: string;
   store: Store;
   installDir: string;
+  // Bild-URLs aus Steams App-Cache (neuere Spiele haben keine festen Pfade mehr).
   cover?: string;
+  header?: string;
+  hero?: string;
   sizeBytes?: number;
   lastPlayed?: number; // unix seconds, nur Steam
   playtimeMinutes?: number; // nur Steam
@@ -25,8 +28,8 @@ const steamImage = (g: Game, file: string) => {
 };
 
 export const coverUrl = (g: Game) => g.cover ?? steamImage(g, 'library_600x900.jpg');
-export const wideUrl = (g: Game) => steamImage(g, 'header.jpg');
-export const heroUrl = (g: Game) => steamImage(g, 'library_hero.jpg');
+export const wideUrl = (g: Game) => g.header ?? steamImage(g, 'header.jpg');
+export const heroUrl = (g: Game) => g.hero ?? steamImage(g, 'library_hero.jpg');
 export const storeName = (s: Store) => (s === 'steam' ? 'Steam' : 'Epic Games');
 
 export const ago = (ts?: number) => {

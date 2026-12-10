@@ -64,6 +64,9 @@ pub fn library_guess(steam_id: &str) -> Vec<Game> {
                 last_played: a.last_played,
                 playtime_minutes: a.playtime_minutes,
                 installed: false,
+                cover: m.cover,
+                header: m.header,
+                hero: m.hero,
             }
         })
         .collect();

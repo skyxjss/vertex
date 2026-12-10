@@ -73,6 +73,9 @@ pub fn owned_games(key: &str, steam_id: &str) -> Result<Vec<Game>, String> {
             last_played: (g.rtime_last_played > 0).then_some(g.rtime_last_played),
             playtime_minutes: (g.playtime_forever > 0).then_some(g.playtime_forever),
             installed: false,
+            cover: None,
+            header: None,
+            hero: None,
         })
         .collect())
 }

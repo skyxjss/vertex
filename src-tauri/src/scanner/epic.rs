@@ -56,5 +56,8 @@ fn parse_item(path: &Path) -> Option<Game> {
         last_played: None,
         playtime_minutes: None,
         installed: true,
+        cover: None,
+        header: None,
+        hero: None,
     })
 }

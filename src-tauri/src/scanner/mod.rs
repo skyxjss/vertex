@@ -31,6 +31,29 @@ pub struct Game {
     pub playtime_minutes: Option<u64>,
     /// false: in der Steam-Bibliothek, aber nicht installiert.
     pub installed: bool,
+    /// Bild-URLs aus Steams App-Cache; ohne sie nutzt das Frontend die klassischen CDN-Pfade.
+    pub cover: Option<String>,
+    pub header: Option<String>,
+    pub hero: Option<String>,
+}
+
+/// Ergänzt die Bild-URLs von Steam-Spielen aus appcache/appinfo.vdf.
+pub fn add_steam_art(games: &mut [Game]) {
+    let ids: std::collections::HashSet<u32> = games.iter().filter_map(|g| g.id.strip_prefix("steam:")?.parse().ok()).collect();
+    if ids.is_empty() {
+        return;
+    }
+    let Some(root) = steam::steam_path() else { return };
+    let Ok(data) = std::fs::read(root.join("appcache").join("appinfo.vdf")) else { return };
+    let meta = appinfo::read(&data, &ids);
+    for g in games.iter_mut() {
+        let Some(m) = g.id.strip_prefix("steam:").and_then(|id| id.parse().ok()).and_then(|id: u32| meta.get(&id)) else {
+            continue;
+        };
+        g.cover = g.cover.take().or_else(|| m.cover.clone());
+        g.header = g.header.take().or_else(|| m.header.clone());
+        g.hero = g.hero.take().or_else(|| m.hero.clone());
+    }
 }
 
 /// Scannt alle unterstützten Stores. Ein fehlender Store liefert einfach keine Spiele.
@@ -38,5 +61,6 @@ pub fn scan_all() -> Vec<Game> {
     let mut games = steam::scan();
     games.extend(epic::scan());
     games.sort_by_key(|g| g.title.to_lowercase());
+    add_steam_art(&mut games);
     games
 }

@@ -14,6 +14,25 @@ const ENTRY_HEADER: usize = 4 + 4 + 8 + 20 + 4 + 20;
 pub struct AppMeta {
     pub name: String,
     pub kind: String,
+    /// Bild-URLs aus "library_assets_full"; neuere Spiele haben keine festen Pfade mehr.
+    pub cover: Option<String>,
+    pub header: Option<String>,
+    pub hero: Option<String>,
+}
+
+const ASSET_CDN: &str = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps";
+
+/// Pfad eines Bildes in der bevorzugten Sprache (Englisch, sonst die erste vorhandene).
+fn localized(v: &Value) -> Option<&str> {
+    v.str("english")
+        .or_else(|| v.entries().find_map(|(_, x)| if let Value::Str(s) = x { Some(s.as_str()) } else { None }))
+        .filter(|s| !s.is_empty())
+}
+
+fn asset(appid: u32, common: &Value, key: &str, size: &str) -> Option<String> {
+    let entry = common.get("library_assets_full")?.get(key)?;
+    let path = entry.get(size).or_else(|| entry.get("image")).and_then(localized)?;
+    Some(format!("{ASSET_CDN}/{appid}/{path}"))
 }
 
 struct Reader<'a> {
@@ -87,7 +106,21 @@ fn parse(data: &[u8], wanted: &HashSet<u32>) -> Option<HashMap<u32, AppMeta>> {
                     let name = common.str("name").unwrap_or_default().trim().to_string();
                     let kind = common.str("type").unwrap_or_default().to_lowercase();
                     if !name.is_empty() {
-                        out.insert(appid, AppMeta { name, kind });
+                        // Cover 600x900 = "image2x" der Kapsel; Header in doppelter Größe; Hero normal (1920 px).
+                        let header = asset(appid, common, "library_header", "image2x").or_else(|| {
+                            let path = common.get("header_image").and_then(localized)?;
+                            Some(format!("{ASSET_CDN}/{appid}/{path}"))
+                        });
+                        out.insert(
+                            appid,
+                            AppMeta {
+                                name,
+                                kind,
+                                cover: asset(appid, common, "library_capsule", "image2x"),
+                                header,
+                                hero: asset(appid, common, "library_hero", "image"),
+                            },
+                        );
                     }
                 }
             }

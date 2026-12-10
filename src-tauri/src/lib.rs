@@ -97,7 +97,8 @@ async fn steam_owned(app: AppHandle) -> Result<SteamLibrary, String> {
         } else {
             s.steam_id
         };
-        let games = steam_web::owned_games(&s.steam_api_key, &steam_id)?;
+        let mut games = steam_web::owned_games(&s.steam_api_key, &steam_id)?;
+        scanner::add_steam_art(&mut games);
         Ok(SteamLibrary { games, source: "api" })
     })
     .await

@@ -55,5 +55,6 @@ fn parse_item(path: &Path) -> Option<Game> {
         size_bytes: item.install_size.filter(|&s| s > 0),
         last_played: None,
         playtime_minutes: None,
+        installed: true,
     })
 }

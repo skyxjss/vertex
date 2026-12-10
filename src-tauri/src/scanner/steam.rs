@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use super::{vdf, Game, Store};
 
 /// Steam-Tools, die keine Spiele sind.
-const IGNORED_APPIDS: &[&str] = &[
+pub const IGNORED_APPIDS: &[&str] = &[
     "228980",  // Steamworks Common Redistributables
     "1070560", // Steam Linux Runtime
     "1391110", // Steam Linux Runtime - Soldier
@@ -62,6 +62,7 @@ fn parse_manifest(path: &Path, steamapps: &Path) -> Option<Game> {
         size_bytes: app.str("SizeOnDisk").and_then(|s| s.parse().ok()).filter(|&s| s > 0),
         last_played: None,
         playtime_minutes: None,
+        installed: true,
     })
 }
 
@@ -125,6 +126,51 @@ fn library_folders(steam_root: &Path) -> Vec<PathBuf> {
 
 fn normalize(p: &Path) -> String {
     p.to_string_lossy().replace('/', "\\").trim_end_matches('\\').to_lowercase()
+}
+
+/// Ein auf diesem PC angemeldetes Steam-Konto (config/loginusers.vdf).
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Account {
+    pub steam_id: String,
+    pub persona: String,
+    pub most_recent: bool,
+}
+
+/// Alle bekannten Konten, das zuletzt benutzte zuerst.
+pub fn accounts() -> Vec<Account> {
+    let Some(root) = steam_path() else {
+        return Vec::new();
+    };
+    let Ok(src) = fs::read_to_string(root.join("config").join("loginusers.vdf")) else {
+        return Vec::new();
+    };
+    let doc = vdf::parse(&src);
+    let Some(users) = doc.get("users") else {
+        return Vec::new();
+    };
+    let mut list: Vec<(Account, u64)> = users
+        .entries()
+        .filter(|(id, _)| id.chars().all(|c| c.is_ascii_digit()))
+        .map(|(id, u)| {
+            let account = Account {
+                steam_id: id.clone(),
+                persona: u.str("PersonaName").unwrap_or_default().to_string(),
+                most_recent: false,
+            };
+            let mut rank = u.str("Timestamp").and_then(|t| t.parse().ok()).unwrap_or(0);
+            if u.str("MostRecent") == Some("1") {
+                rank = u64::MAX;
+            }
+            (account, rank)
+        })
+        .collect();
+    list.sort_by(|a, b| b.1.cmp(&a.1));
+    let mut out: Vec<Account> = list.into_iter().map(|(a, _)| a).collect();
+    if let Some(first) = out.first_mut() {
+        first.most_recent = true;
+    }
+    out
 }
 
 #[cfg(windows)]

@@ -5,10 +5,12 @@
   import LibraryView from '$lib/LibraryView.svelte';
   import Sidebar, { type View } from '$lib/Sidebar.svelte';
   import SystemView from '$lib/SystemView.svelte';
+  import SettingsView from '$lib/SettingsView.svelte';
   import Profile from '$lib/Profile.svelte';
-  import { loadGames, type Game, type LibrarySort, type Store } from '$lib/games';
+  import { loadGames, loadOwned, mergeLibrary, matchesInstall, type Game, type InstallFilter, type LibrarySort, type Store } from '$lib/games';
   import { dur, ease } from '$lib/motion';
 
+  // Installed games from the scanner; the Steam library (owned) is added in the library view.
   let games = $state<Game[]>([]);
   let loading = $state(true);
   let error = $state('');
@@ -17,6 +19,20 @@
     .catch((e) => (error = String(e)))
     .finally(() => (loading = false));
 
+  let owned = $state<Game[]>([]);
+  let ownedError = $state('');
+  function reloadOwned() {
+    ownedError = '';
+    loadOwned()
+      .then((o) => (owned = o))
+      .catch((e) => {
+        owned = [];
+        ownedError = String(e);
+      });
+  }
+  reloadOwned();
+  const library = $derived(mergeLibrary(games, owned));
+
   // Render after mount so the page-load entrance transitions play.
   let ready = $state(false);
   onMount(() => (ready = true));
@@ -24,6 +40,7 @@
   let query = $state('');
   let filter = $state<'all' | Store>('all');
   let sort = $state<LibrarySort>('name');
+  let install = $state<InstallFilter>('all');
   let view = $state<View>('home');
   let searchEl = $state<HTMLInputElement>();
   let mainEl = $state<HTMLElement>();
@@ -33,7 +50,7 @@
     library: ['Library'],
     system: ['System', 'Hardware and game data'],
     downloads: ['Downloads', 'Coming soon'],
-    settings: ['Settings', 'Coming soon']
+    settings: ['Settings']
   };
 
   // Each view starts at the top; the search only applies to the library.
@@ -46,8 +63,11 @@
   });
 
   const shownCount = $derived(
-    games.filter(
-      (g) => g.title.toLowerCase().includes(query.trim().toLowerCase()) && (filter === 'all' || g.store === filter)
+    library.filter(
+      (g) =>
+        g.title.toLowerCase().includes(query.trim().toLowerCase()) &&
+        (filter === 'all' || g.store === filter) &&
+        matchesInstall(g, library.some((x) => !x.installed) ? install : 'all')
     ).length
   );
 
@@ -84,7 +104,9 @@
           <p class="sub">
             {#if titles[view][1]}{titles[view][1]}
             {:else if loading}Scanning installed games…
-            {:else if view === 'library' && shownCount !== games.length}{shownCount} of {games.length} games
+            {:else if view === 'library' && shownCount !== library.length}{shownCount} of {library.length} games
+            {:else if view === 'library' && library.length > games.length}{games.length} installed · {library.length} in library
+            {:else if view === 'settings'}Steam library and more
             {:else}{games.length} games installed{/if}
           </p>
         </div>
@@ -108,9 +130,11 @@
           {#if view === 'home'}
             <HomeView {games} {loading} {error} onAll={openLibrary} />
           {:else if view === 'library'}
-            <LibraryView {games} {query} {loading} {error} bind:filter bind:sort />
+            <LibraryView games={library} {query} {loading} {error} bind:filter bind:sort bind:install />
           {:else if view === 'system'}
             <SystemView {games} {loading} />
+          {:else if view === 'settings'}
+            <SettingsView onSteamChange={reloadOwned} ownedCount={owned.length} {ownedError} />
           {:else}
             <p class="empty">{titles[view][0]} gibt es noch nicht.</p>
           {/if}

@@ -1,7 +1,7 @@
 //! Erkennung installierter Spiele (Steam, Epic).
 
 mod epic;
-mod steam;
+pub mod steam;
 mod vdf;
 
 use serde::Serialize;
@@ -27,6 +27,8 @@ pub struct Game {
     pub last_played: Option<i64>,
     /// Gesamtspielzeit; nur Steam.
     pub playtime_minutes: Option<u64>,
+    /// false: in der Steam-Bibliothek, aber nicht installiert.
+    pub installed: bool,
 }
 
 /// Scannt alle unterstützten Stores. Ein fehlender Store liefert einfach keine Spiele.

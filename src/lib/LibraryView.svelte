@@ -3,7 +3,7 @@
   import { flip } from 'svelte/animate';
   import Chips from './Chips.svelte';
   import GameCard from './GameCard.svelte';
-  import { sortGames, storeName, ago, formatPlaytime, formatBytes, type Game, type LibrarySort, type Store } from './games';
+  import { sortGames, matchesInstall, storeName, ago, formatPlaytime, formatBytes, type Game, type LibrarySort, type InstallFilter, type Store } from './games';
   import { dur, ease, rise, stagger } from './motion';
 
   // Every game as a grid: search, store filter and sorting.
@@ -13,7 +13,8 @@
     loading,
     error,
     filter = $bindable(),
-    sort = $bindable()
+    sort = $bindable(),
+    install = $bindable()
   }: {
     games: Game[];
     query: string;
@@ -21,7 +22,16 @@
     error: string;
     filter: 'all' | Store;
     sort: LibrarySort;
+    install: InstallFilter;
   } = $props();
+
+  // The install filter only matters once the Steam library adds games that are not installed.
+  const hasUninstalled = $derived(games.some((g) => !g.installed));
+  const installs: [InstallFilter, string][] = [
+    ['installed', 'Installed'],
+    ['all', 'All'],
+    ['uninstalled', 'Not installed']
+  ];
 
   const filters: ['all' | Store, string][] = [
     ['all', 'All'],
@@ -38,7 +48,10 @@
   const shown = $derived(
     sortGames(
       games.filter(
-        (g) => g.title.toLowerCase().includes(query.trim().toLowerCase()) && (filter === 'all' || g.store === filter)
+        (g) =>
+          g.title.toLowerCase().includes(query.trim().toLowerCase()) &&
+          (filter === 'all' || g.store === filter) &&
+          matchesInstall(g, hasUninstalled ? install : 'all')
       ),
       sort
     )
@@ -47,6 +60,8 @@
   // The meta line follows the sort, so the order is explained under each card.
   const meta = (g: Game) => {
     switch (sort) {
+      case 'name':
+        return g.installed ? storeName(g.store) : 'Not installed';
       case 'recent':
         return g.lastPlayed ? ago(g.lastPlayed) : storeName(g.store);
       case 'playtime':
@@ -60,7 +75,12 @@
 </script>
 
 <div class="toolbar" in:fly|global={rise()}>
-  <Chips options={filters} bind:value={filter} label="Filter by store" />
+  <div class="group">
+    <Chips options={filters} bind:value={filter} label="Filter by store" />
+    {#if hasUninstalled}
+      <Chips options={installs} bind:value={install} label="Filter by install state" />
+    {/if}
+  </div>
   <div class="sort">
     <span class="sort-label">Sort</span>
     <Chips options={sorts} bind:value={sort} label="Sort games" />
@@ -95,6 +115,11 @@
     justify-content: space-between;
     gap: var(--space-2);
     margin-bottom: var(--space-3);
+  }
+  .group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
   }
   .sort {
     display: flex;

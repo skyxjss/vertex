@@ -1,5 +1,11 @@
 mod scanner;
+mod settings;
+mod steam_web;
 mod system;
+
+use serde::Serialize;
+use tauri::AppHandle;
+use tauri_plugin_opener::OpenerExt;
 
 /// Liefert alle installierten Spiele aus Steam und Epic.
 #[tauri::command]
@@ -24,12 +30,95 @@ fn system_usage(monitor: tauri::State<'_, system::Monitor>) -> system::Usage {
     monitor.usage()
 }
 
+/// Steam-Konten, die auf diesem PC angemeldet waren.
+#[tauri::command]
+async fn steam_accounts() -> Result<Vec<scanner::steam::Account>, String> {
+    tauri::async_runtime::spawn_blocking(scanner::steam::accounts)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Einstellungen fürs Frontend; der API-Key selbst verlässt Rust nicht.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SettingsView {
+    has_steam_key: bool,
+    steam_id: String,
+}
+
+#[tauri::command]
+fn get_settings(app: AppHandle) -> SettingsView {
+    let s = settings::load(&app);
+    SettingsView { has_steam_key: !s.steam_api_key.is_empty(), steam_id: s.steam_id }
+}
+
+/// `api_key`: None = unverändert, "" = entfernen.
+#[tauri::command]
+fn save_steam_settings(app: AppHandle, api_key: Option<String>, steam_id: String) -> Result<(), String> {
+    let mut s = settings::load(&app);
+    if let Some(key) = api_key {
+        let key = key.trim().to_string();
+        if !key.is_empty() && !steam_web::is_valid_key(&key) {
+            return Err("Ein Steam-API-Key hat 32 Zeichen (0-9, A-F).".into());
+        }
+        s.steam_api_key = key;
+    }
+    if !steam_id.chars().all(|c| c.is_ascii_digit()) {
+        return Err("Ungültige SteamID.".into());
+    }
+    s.steam_id = steam_id;
+    settings::save(&app, &s)
+}
+
+/// Komplette Steam-Bibliothek (installiert oder nicht); leer ohne API-Key.
+#[tauri::command]
+async fn steam_owned(app: AppHandle) -> Result<Vec<scanner::Game>, String> {
+    let s = settings::load(&app);
+    if s.steam_api_key.is_empty() {
+        return Ok(Vec::new());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let steam_id = if s.steam_id.is_empty() {
+            scanner::steam::accounts()
+                .into_iter()
+                .next()
+                .map(|a| a.steam_id)
+                .ok_or("Kein Steam-Konto auf diesem PC gefunden.")?
+        } else {
+            s.steam_id
+        };
+        steam_web::owned_games(&s.steam_api_key, &steam_id)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Öffnet den Installationsdialog von Steam für ein Spiel.
+#[tauri::command]
+fn steam_install(app: AppHandle, app_id: String) -> Result<(), String> {
+    if app_id.is_empty() || !app_id.chars().all(|c| c.is_ascii_digit()) {
+        return Err("Ungültige App-ID.".into());
+    }
+    app.opener()
+        .open_url(format!("steam://install/{app_id}"), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(system::Monitor::default())
-        .invoke_handler(tauri::generate_handler![scan_games, system_info, system_usage])
+        .invoke_handler(tauri::generate_handler![
+            scan_games,
+            system_info,
+            system_usage,
+            steam_accounts,
+            get_settings,
+            save_steam_settings,
+            steam_owned,
+            steam_install
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

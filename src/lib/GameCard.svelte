@@ -1,17 +1,30 @@
 <script lang="ts">
   // Poster (or wide header) with title and one meta line below. Fills its parent's width.
   import Cover from './Cover.svelte';
-  import { coverUrl, wideUrl, type Game } from './games';
+  import { coverUrl, wideUrl, installGame, type Game } from './games';
 
   let { game, meta, wide = false }: { game: Game; meta: string; wide?: boolean } = $props();
 </script>
 
-<button class="card" class:wide title={game.title}>
+<button
+  class="card"
+  class:wide
+  class:uninstalled={!game.installed}
+  title={game.installed ? game.title : `${game.title} – install with Steam`}
+  onclick={() => !game.installed && installGame(game)}
+>
   <div class="poster">
     <Cover src={wide ? wideUrl(game) : coverUrl(game)} title={game.title} />
-    <span class="play" aria-hidden="true">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg>
-    </span>
+    {#if game.installed}
+      <span class="play" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg>
+      </span>
+    {:else}
+      <span class="play install" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+        Install
+      </span>
+    {/if}
   </div>
   <div class="name">{game.title}</div>
   <div class="meta">{meta}</div>
@@ -71,8 +84,29 @@
       opacity var(--dur-base) var(--ease),
       transform var(--dur-base) var(--ease);
   }
-  .play svg {
+  .play:not(.install) svg {
     margin-left: 2px;
+  }
+  .play.install {
+    width: auto;
+    padding: 0 var(--space-1) 0 10px;
+    gap: 6px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  /* Not installed: the cover drops its color until hovered. */
+  .uninstalled .poster :global(img) {
+    filter: grayscale(1) brightness(0.55);
+  }
+  .uninstalled:hover .poster :global(img.loaded),
+  .uninstalled:focus-visible .poster :global(img.loaded) {
+    filter: grayscale(0.4) brightness(0.8);
+  }
+  .uninstalled .name {
+    color: var(--text-2);
   }
   .card:hover .play,
   .card:focus-visible .play {

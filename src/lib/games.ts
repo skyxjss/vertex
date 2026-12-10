@@ -2,6 +2,8 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 
 export type Store = 'steam' | 'epic';
 export type LibrarySort = 'name' | 'recent' | 'playtime' | 'size';
+export type InstallFilter = 'installed' | 'all' | 'uninstalled';
+export const matchesInstall = (g: Game, f: InstallFilter) => f === 'all' || g.installed === (f === 'installed');
 
 export interface Game {
   id: string; // "steam:<appid>" or "epic:<app name>"
@@ -12,6 +14,7 @@ export interface Game {
   sizeBytes?: number;
   lastPlayed?: number; // unix seconds, nur Steam
   playtimeMinutes?: number; // nur Steam
+  installed: boolean; // false: in der Steam-Bibliothek, nicht installiert
 }
 
 const steamCdn = 'https://cdn.cloudflare.steamstatic.com/steam/apps';
@@ -66,7 +69,7 @@ export function sortGames(games: Game[], sort: LibrarySort) {
 // Dummy-Daten für den Browser (npm run dev ohne Tauri).
 const now = Math.floor(Date.now() / 1000);
 const GB = 1024 ** 3;
-const dummy = (id: string, title: string, store: Store, extra: Partial<Game> = {}): Game => ({ id, title, store, installDir: `C:\\Games\\${title}`, ...extra });
+const dummy = (id: string, title: string, store: Store, extra: Partial<Game> = {}): Game => ({ id, title, store, installDir: `C:\\Games\\${title}`, installed: true, ...extra });
 export const dummyGames: Game[] = [
   dummy('steam:730', 'Counter-Strike 2', 'steam', { sizeBytes: 34 * GB, lastPlayed: now - 3 * 3600, playtimeMinutes: 18720 }),
   dummy('steam:1245620', 'Elden Ring', 'steam', { sizeBytes: 48 * GB, lastPlayed: now - 26 * 3600, playtimeMinutes: 5280 }),
@@ -82,5 +85,33 @@ export const dummyGames: Game[] = [
   dummy('epic:fallguys', 'Fall Guys', 'epic', { sizeBytes: 4 * GB })
 ];
 
+const dummyOwned: Game[] = [
+  dummy('steam:292030', 'The Witcher 3: Wild Hunt', 'steam', { installed: false, installDir: '', playtimeMinutes: 4200, lastPlayed: now - 90 * 86400 }),
+  dummy('steam:105600', 'Terraria', 'steam', { installed: false, installDir: '', playtimeMinutes: 960 }),
+  dummy('steam:367520', 'Hollow Knight', 'steam', { installed: false, installDir: '' })
+];
+
 /** Installierte Spiele vom Rust-Scanner (Steam + Epic); im Browser die Dummy-Daten. */
 export const loadGames = (): Promise<Game[]> => (isTauri() ? invoke<Game[]>('scan_games') : Promise.resolve(dummyGames));
+
+/** Ganze Steam-Bibliothek über die Web API; leer, solange kein API-Key gespeichert ist. */
+export const loadOwned = (): Promise<Game[]> => {
+  if (isTauri()) return invoke<Game[]>('steam_owned');
+  const hasKey = JSON.parse(localStorage.getItem('vertex-settings') ?? '{}').hasSteamKey;
+  return Promise.resolve(hasKey ? [...dummyGames.filter((g) => g.store === 'steam'), ...dummyOwned] : []);
+};
+
+/** Installierte Spiele plus nicht installierte aus der Bibliothek; lokale Werte haben Vorrang. */
+export function mergeLibrary(installed: Game[], owned: Game[]): Game[] {
+  const web = new Map(owned.map((g) => [g.id, g]));
+  const merged = installed.map((g) => {
+    const w = web.get(g.id);
+    return w ? { ...g, lastPlayed: g.lastPlayed ?? w.lastPlayed, playtimeMinutes: g.playtimeMinutes ?? w.playtimeMinutes } : g;
+  });
+  const have = new Set(installed.map((g) => g.id));
+  return [...merged, ...owned.filter((g) => !have.has(g.id))];
+}
+
+/** Öffnet den Installationsdialog von Steam. */
+export const installGame = (g: Game) =>
+  g.store === 'steam' && isTauri() ? invoke('steam_install', { appId: g.id.slice('steam:'.length) }) : Promise.resolve();

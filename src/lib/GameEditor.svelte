@@ -1,7 +1,7 @@
 <script lang="ts">
   // Add any .exe as a game, or edit one added before: name and cover image.
   import { fade, scale } from 'svelte/transition';
-  import { onMount, tick } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { pickExe, pickImage, addCustomGame, updateCustomGame, coverUrl, type Game } from './games';
   import { dur, ease } from './motion';
 
@@ -13,6 +13,12 @@
   let error = $state('');
   let saving = $state(false);
   let nameEl = $state<HTMLInputElement>();
+
+  // Focus goes back to where it came from (card, Add game button) when the window closes.
+  const opener = document.activeElement as HTMLElement | null;
+  onDestroy(() => {
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+  });
 
   const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 

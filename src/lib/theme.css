@@ -135,6 +135,17 @@ input {
   outline-offset: 2px;
 }
 
+/* Controller: the focused element always shows a clear white ring (script focus is not :focus-visible). */
+html[data-input='pad'] :focus {
+  /* White ring with a dark halo: visible on black and on bright game art alike. */
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px rgb(0 0 0 / 0.55);
+}
+html[data-input='pad'] body {
+  cursor: none;
+}
+
 ::selection {
   background: var(--active);
 }

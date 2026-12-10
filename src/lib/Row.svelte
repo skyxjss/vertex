@@ -82,7 +82,7 @@
       {#if onAll}<button class="all" onclick={onAll}>See all</button>{/if}
     </header>
     <div class="rail" class:fade-l={canPrev} class:fade-r={canNext}>
-    <button class="edge prev" class:show={canPrev} aria-label="Scroll {title} left" tabindex={canPrev ? 0 : -1} onclick={() => page(-1)}>
+    <button data-pad-skip class="edge prev" class:show={canPrev} aria-label="Scroll {title} left" tabindex={canPrev ? 0 : -1} onclick={() => page(-1)}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
     </button>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -99,7 +99,7 @@
         </div>
       {/each}
     </div>
-    <button class="edge next" class:show={canNext} aria-label="Scroll {title} right" tabindex={canNext ? 0 : -1} onclick={() => page(1)}>
+    <button data-pad-skip class="edge next" class:show={canNext} aria-label="Scroll {title} right" tabindex={canNext ? 0 : -1} onclick={() => page(1)}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7" /></svg>
     </button>
     </div>

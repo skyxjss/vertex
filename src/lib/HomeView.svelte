@@ -89,7 +89,7 @@
 <section class="hero" in:homeSlide|global out:homeSlide|global={{ out: true }}>
   {#if game}
     {#each [game] as g (g.id)}
-      <div class="content">
+      <div class="content" data-game-id={g.id}>
         <div class="logo-slot">
           {#if logos[g.id]}
             <img class="logo" src={logos[g.id]} alt={g.title} draggable="false" in:fly|global={enter(0)} />
@@ -113,7 +113,7 @@
           {#if running}
             <StopButton game={g} large onStopped={() => (running = false)} />
           {:else}
-          <button class="btn play" onclick={() => play(g)}>
+          <button class="btn play" data-pad-default onclick={() => play(g)}>
             {#if g.installed}
               <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg>
               Play

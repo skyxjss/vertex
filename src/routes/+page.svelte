@@ -6,9 +6,12 @@
   import SettingsPage, { type SettingsTab } from '$lib/SettingsPage.svelte';
   import Sidebar, { type View } from '$lib/Sidebar.svelte';
   import TopBar from '$lib/TopBar.svelte';
-  import { loadGames, loadOwned, mergeLibrary, matchesInstall, matchesFilter, type Game, type InstallFilter, type LibrarySort, type LibraryFilter } from '$lib/games';
+  import { loadGames, loadOwned, mergeLibrary, matchesInstall, matchesFilter, launchGame, type Game, type InstallFilter, type LibrarySort, type LibraryFilter } from '$lib/games';
   import GameDetails from '$lib/GameDetails.svelte';
   import GameEditor from '$lib/GameEditor.svelte';
+  import PadHints from '$lib/PadHints.svelte';
+  import { startGamepad, focusDefault, type Dir } from '$lib/gamepad.svelte';
+  import { favorites } from '$lib/favorites.svelte';
   import { details, closeDetails, editor, openEditor, closeEditor, library as libraryHooks } from '$lib/details.svelte';
   import { getSettings, steamAccounts } from '$lib/settings';
   import { loadSessions, onPlaytimeChanged, type Session } from '$lib/playtime';
@@ -102,7 +105,52 @@
   onMount(() => {
     applyMotion();
     ready = true;
+    return startGamepad({ back: padBack, shoulder: padShoulder, play: padPlay, favorite: padFavorite, edge: padEdge });
   });
+
+  // ---------- Controller ----------
+  const order: View[] = ['home', 'library', 'activity', 'settings'];
+  /** Game behind the focused element: a card, the Home hero, or the open info window. */
+  function padGame(el: Element | null): Game | undefined {
+    if (details.game) return details.game;
+    const id = el?.closest('[data-game-id]')?.getAttribute('data-game-id');
+    return (id && library.find((g) => g.id === id)) || (view === 'home' ? hero : undefined);
+  }
+  /** After a view change, put the focus on the new view's main element. */
+  const refocus = () => setTimeout(focusDefault, slideMs() + 50);
+  function switchTo(v: View) {
+    if (v === view) return;
+    if (view === 'home' && v === 'library') go('library', 1);
+    else if (view === 'library' && v === 'home') go('home', -1);
+    else view = v;
+    (document.activeElement as HTMLElement | null)?.blur();
+    refocus();
+  }
+  function padBack() {
+    // Dialogs close themselves on Escape (and give focus back to the card).
+    if (details.game || editor.open) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    } else if (view !== 'home') switchTo('home');
+  }
+  function padShoulder(step: -1 | 1) {
+    if (details.game || editor.open) return;
+    switchTo(order[(order.indexOf(view) + step + order.length) % order.length]);
+  }
+  function padPlay(el: Element | null) {
+    const g = padGame(el);
+    if (g) launchGame(g);
+  }
+  function padFavorite(el: Element | null) {
+    const g = padGame(el);
+    if (g) favorites.toggle(g.id);
+  }
+  function padEdge(dir: Dir) {
+    if (view === 'home' && dir === 'down' && !details.game) {
+      switchTo('library');
+      return true;
+    }
+    return false;
+  }
 
   let view = $state<View>(prefs.startView);
   let settingsTab = $state<SettingsTab>('general');
@@ -305,6 +353,7 @@
   {#if details.game}
     <GameDetails game={details.game} {sessions} onClose={closeDetails} />
   {/if}
+  <PadHints />
   {#if editor.open}
     <GameEditor edit={editor.edit} onClose={closeEditor} onSaved={onEditorSaved} />
   {/if}

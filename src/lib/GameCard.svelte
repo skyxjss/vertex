@@ -9,7 +9,7 @@
   let { game, meta, wide = false }: { game: Game; meta: string; wide?: boolean } = $props();
 </script>
 
-<div class="card" class:wide class:uninstalled={!game.installed}>
+<div class="card" class:wide class:uninstalled={!game.installed} data-game-id={game.id}>
   <button class="open" aria-label="{game.title}: details" onclick={() => openDetails(game)}>
     <div class="poster">
       <Cover src={wide ? wideUrl(game) : coverUrl(game)} title={game.title} />
@@ -19,7 +19,8 @@
   </button>
 
   <!-- Same box as the poster, so the buttons sit on its corners. -->
-  <div class="overlay">
+  <!-- Controller: X plays the focused card, so these buttons are skipped while navigating. -->
+  <div class="overlay" data-pad-skip>
     {#if favorites.has(game.id)}
       <span class="fav" title="Favorite" aria-label="Favorite">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z" /></svg>
@@ -105,6 +106,13 @@
     transform: scale(1.03);
     box-shadow: 0 0 0 2px var(--focus);
   }
+  /* Controller: bigger lift and a solid ring, readable from the couch. */
+  :global(html[data-input='pad']) .open:focus .poster {
+    transform: scale(1.04);
+    box-shadow:
+      0 0 0 3px var(--text),
+      var(--shadow-lift);
+  }
 
   .play {
     position: absolute;
@@ -175,5 +183,8 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  :global(html[data-input='pad']) .open:focus {
+    outline: none;
   }
 </style>

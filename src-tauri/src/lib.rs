@@ -70,14 +70,24 @@ fn save_steam_settings(app: AppHandle, api_key: Option<String>, steam_id: String
     settings::save(&app, &s)
 }
 
-/// Komplette Steam-Bibliothek (installiert oder nicht); leer ohne API-Key.
+/// Steam-Bibliothek und woher sie stammt.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SteamLibrary {
+    games: Vec<scanner::Game>,
+    /// "api": vollständig über die Web API; "local": Schätzung aus lokalen Steam-Dateien.
+    source: &'static str,
+}
+
+/// Komplette Steam-Bibliothek über die Web API; ohne API-Key der lokale Rückfall.
 #[tauri::command]
-async fn steam_owned(app: AppHandle) -> Result<Vec<scanner::Game>, String> {
+async fn steam_owned(app: AppHandle) -> Result<SteamLibrary, String> {
     let s = settings::load(&app);
-    if s.steam_api_key.is_empty() {
-        return Ok(Vec::new());
-    }
     tauri::async_runtime::spawn_blocking(move || {
+        if s.steam_api_key.is_empty() {
+            let games = scanner::steam_local::library_guess(&s.steam_id);
+            return Ok(SteamLibrary { games, source: "local" });
+        }
         let steam_id = if s.steam_id.is_empty() {
             scanner::steam::accounts()
                 .into_iter()
@@ -87,7 +97,8 @@ async fn steam_owned(app: AppHandle) -> Result<Vec<scanner::Game>, String> {
         } else {
             s.steam_id
         };
-        steam_web::owned_games(&s.steam_api_key, &steam_id)
+        let games = steam_web::owned_games(&s.steam_api_key, &steam_id)?;
+        Ok(SteamLibrary { games, source: "api" })
     })
     .await
     .map_err(|e| e.to_string())?

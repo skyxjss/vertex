@@ -4,7 +4,12 @@
   import { dur, ease, rise } from './motion';
 
   // Called after saving, so the page reloads the Steam library.
-  let { onSteamChange, ownedCount, ownedError }: { onSteamChange: () => void; ownedCount: number; ownedError: string } = $props();
+  let {
+    onSteamChange,
+    ownedCount,
+    ownedSource,
+    ownedError
+  }: { onSteamChange: () => void; ownedCount: number; ownedSource: 'api' | 'local'; ownedError: string } = $props();
 
   let settings = $state<Settings>();
   let accounts = $state<SteamAccount[]>([]);
@@ -28,7 +33,10 @@
       await saveSteamSettings(apiKey, steamId);
       settings = await getSettings();
       key = '';
-      message = { ok: true, text: apiKey === '' ? 'API-Key entfernt.' : 'Gespeichert. Steam-Bibliothek wird geladen …' };
+      message = {
+        ok: true,
+        text: apiKey === '' ? 'API-Key entfernt. Zurück zu den lokalen Steam-Dateien.' : 'Gespeichert. Steam-Bibliothek wird geladen …'
+      };
       onSteamChange();
     } catch (e) {
       message = { ok: false, text: String(e) };
@@ -42,8 +50,10 @@
   <div class="head">
     <h2>Steam library</h2>
     <p class="desc">
-      Zeigt auch Spiele aus deiner Steam-Bibliothek, die nicht installiert sind. Dafür braucht Vertex einen
-      persönlichen Steam-Web-API-Key. Er bleibt auf diesem PC und wird nur an api.steampowered.com gesendet.
+      Zeigt auch Spiele aus deiner Steam-Bibliothek, die nicht installiert sind. Ohne Key liest Vertex sie aus
+      den lokalen Steam-Dateien; das findet nur Spiele, die du schon gestartet oder angesehen hast. Mit einem
+      persönlichen Steam-Web-API-Key ist die Liste vollständig. Der Key bleibt auf diesem PC und wird nur an
+      api.steampowered.com gesendet.
     </p>
   </div>
 
@@ -57,7 +67,12 @@
               class="account"
               class:on={steamId === a.steamId}
               aria-pressed={steamId === a.steamId}
-              onclick={() => (steamId = a.steamId)}
+              disabled={saving}
+              onclick={() => {
+                if (steamId === a.steamId) return;
+                steamId = a.steamId;
+                save(undefined);
+              }}
             >
               <span class="avatar" aria-hidden="true">{(a.persona || '?').charAt(0).toUpperCase()}</span>
               <span class="who">
@@ -83,7 +98,7 @@
           placeholder={settings?.hasSteamKey ? '•••••••••••••••• saved' : '32 characters'}
           bind:value={key}
         />
-        <button class="btn primary" disabled={saving || (!keyLooksValid && !(settings?.hasSteamKey && !key))} onclick={() => save(key ? key.trim() : undefined)}>
+        <button class="btn primary" disabled={saving || !keyLooksValid} onclick={() => save(key.trim())}>
           {saving ? 'Saving…' : 'Save'}
         </button>
         {#if settings?.hasSteamKey}
@@ -98,9 +113,11 @@
 
     {#if message}
       <p class="status" class:error={!message.ok} in:fade={{ duration: dur.base(), easing: ease }}>{message.text}</p>
-    {:else if settings?.hasSteamKey}
+    {:else if settings}
       <p class="status" class:error={!!ownedError} in:fade={{ duration: dur.base(), easing: ease }}>
-        {ownedError || (ownedCount ? `${ownedCount} Spiele in der Steam-Bibliothek.` : 'Steam-Bibliothek wird geladen …')}
+        {#if ownedError}{ownedError}
+        {:else if ownedSource === 'api'}{ownedCount} Spiele in der Steam-Bibliothek (vollständig über die Web API).
+        {:else}Ohne API-Key: {ownedCount} Spiele aus den lokalen Steam-Dateien. Nie gestartete Spiele fehlen.{/if}
       </p>
     {/if}
   </div>

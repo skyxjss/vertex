@@ -14,7 +14,9 @@
     error,
     filter = $bindable(),
     sort = $bindable(),
-    install = $bindable()
+    install = $bindable(),
+    partial,
+    onSettings
   }: {
     games: Game[];
     query: string;
@@ -23,6 +25,9 @@
     filter: 'all' | Store;
     sort: LibrarySort;
     install: InstallFilter;
+    /** Not-installed games come from local Steam files only, so the list is incomplete. */
+    partial: boolean;
+    onSettings: () => void;
   } = $props();
 
   // The install filter only matters once the Steam library adds games that are not installed.
@@ -87,6 +92,13 @@
   </div>
 </div>
 
+{#if partial && hasUninstalled && install !== 'installed'}
+  <p class="partial" in:fade={{ duration: dur.base(), easing: ease }}>
+    Nicht installierte Spiele: nur die, die du in Steam schon gestartet oder angesehen hast.
+    <button onclick={onSettings}>Komplette Bibliothek mit API-Key</button>
+  </p>
+{/if}
+
 {#if error}
   <p class="empty" in:fade={{ duration: dur.base() }}>Scan fehlgeschlagen: {error}</p>
 {:else if !loading && !shown.length}
@@ -137,6 +149,31 @@
     grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
     gap: var(--space-4) var(--space-3);
     padding-bottom: var(--space-4);
+  }
+
+  .partial {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    margin: calc(-1 * var(--space-1)) 0 var(--space-3);
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .partial button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-2);
+    font-size: 12px;
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 3px;
+    cursor: pointer;
+    transition: color var(--dur-fast) var(--ease);
+  }
+  .partial button:hover {
+    color: var(--text);
   }
 
   .empty {

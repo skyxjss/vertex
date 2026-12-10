@@ -94,11 +94,21 @@ const dummyOwned: Game[] = [
 /** Installierte Spiele vom Rust-Scanner (Steam + Epic); im Browser die Dummy-Daten. */
 export const loadGames = (): Promise<Game[]> => (isTauri() ? invoke<Game[]>('scan_games') : Promise.resolve(dummyGames));
 
-/** Ganze Steam-Bibliothek über die Web API; leer, solange kein API-Key gespeichert ist. */
-export const loadOwned = (): Promise<Game[]> => {
-  if (isTauri()) return invoke<Game[]>('steam_owned');
+export interface SteamLibrary {
+  games: Game[];
+  /** 'api': vollständig über die Web API; 'local': nur, was in den lokalen Steam-Dateien vorkommt. */
+  source: 'api' | 'local';
+}
+
+/** Steam-Bibliothek: mit API-Key vollständig, sonst die Schätzung aus lokalen Dateien. */
+export const loadOwned = (): Promise<SteamLibrary> => {
+  if (isTauri()) return invoke<SteamLibrary>('steam_owned');
   const hasKey = JSON.parse(localStorage.getItem('vertex-settings') ?? '{}').hasSteamKey;
-  return Promise.resolve(hasKey ? [...dummyGames.filter((g) => g.store === 'steam'), ...dummyOwned] : []);
+  return Promise.resolve(
+    hasKey
+      ? { games: [...dummyGames.filter((g) => g.store === 'steam'), ...dummyOwned], source: 'api' }
+      : { games: dummyOwned.slice(0, 2), source: 'local' }
+  );
 };
 
 /** Installierte Spiele plus nicht installierte aus der Bibliothek; lokale Werte haben Vorrang. */

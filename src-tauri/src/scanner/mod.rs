@@ -1,7 +1,9 @@
 //! Erkennung installierter Spiele (Steam, Epic).
 
+mod appinfo;
 mod epic;
 pub mod steam;
+pub mod steam_local;
 mod vdf;
 
 use serde::Serialize;

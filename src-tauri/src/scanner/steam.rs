@@ -6,6 +6,7 @@ use super::{vdf, Game, Store};
 
 /// Steam-Tools, die keine Spiele sind.
 pub const IGNORED_APPIDS: &[&str] = &[
+    "480",     // Spacewar (Valves Test-App)
     "228980",  // Steamworks Common Redistributables
     "1070560", // Steam Linux Runtime
     "1391110", // Steam Linux Runtime - Soldier
@@ -67,9 +68,9 @@ fn parse_manifest(path: &Path, steamapps: &Path) -> Option<Game> {
 }
 
 #[derive(Default, Clone, Copy)]
-struct Activity {
-    last_played: Option<i64>,
-    playtime_minutes: Option<u64>,
+pub struct Activity {
+    pub last_played: Option<i64>,
+    pub playtime_minutes: Option<u64>,
 }
 
 /// Zuletzt gespielt und Spielzeit je App-ID aus userdata/<user>/config/localconfig.vdf.
@@ -82,19 +83,32 @@ fn activity(steam_root: &Path) -> HashMap<String, Activity> {
     for user in users.flatten() {
         let file = user.path().join("config").join("localconfig.vdf");
         let Ok(src) = fs::read_to_string(file) else { continue };
-        let doc = vdf::parse(&src);
-        let apps = ["UserLocalConfigStore", "Software", "Valve", "Steam", "apps"]
-            .iter()
-            .try_fold(&doc, |node, key| node.get(key));
-        let Some(apps) = apps else { continue };
-        for (appid, app) in apps.entries() {
-            let num = |k: &str| app.str(k).and_then(|v| v.parse::<i64>().ok()).filter(|&v| v > 0);
-            let entry = out.entry(appid.clone()).or_default();
-            entry.last_played = entry.last_played.max(num("LastPlayed"));
-            entry.playtime_minutes = entry.playtime_minutes.max(num("Playtime").map(|m| m as u64));
+        for (appid, a) in activity_from(&src) {
+            let entry = out.entry(appid).or_default();
+            entry.last_played = entry.last_played.max(a.last_played);
+            entry.playtime_minutes = entry.playtime_minutes.max(a.playtime_minutes);
         }
     }
     out
+}
+
+/// Alle Apps aus einer localconfig.vdf, mit Spielzeit und "zuletzt gespielt", falls vorhanden.
+pub fn activity_from(src: &str) -> HashMap<String, Activity> {
+    let doc = vdf::parse(src);
+    let apps = ["UserLocalConfigStore", "Software", "Valve", "Steam", "apps"]
+        .iter()
+        .try_fold(&doc, |node, key| node.get(key));
+    let Some(apps) = apps else {
+        return HashMap::new();
+    };
+    apps.entries()
+        .filter(|(id, _)| id.chars().all(|c| c.is_ascii_digit()))
+        .map(|(appid, app)| {
+            let num = |k: &str| app.str(k).and_then(|v| v.parse::<i64>().ok()).filter(|&v| v > 0);
+            let a = Activity { last_played: num("LastPlayed"), playtime_minutes: num("Playtime").map(|m| m as u64) };
+            (appid.clone(), a)
+        })
+        .collect()
 }
 
 /// Alle Steam-Bibliotheken; die Hauptinstallation ist immer dabei.
@@ -174,7 +188,7 @@ pub fn accounts() -> Vec<Account> {
 }
 
 #[cfg(windows)]
-fn steam_path() -> Option<PathBuf> {
+pub fn steam_path() -> Option<PathBuf> {
     use winreg::RegKey;
     use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
 
@@ -195,6 +209,6 @@ fn steam_path() -> Option<PathBuf> {
 }
 
 #[cfg(not(windows))]
-fn steam_path() -> Option<PathBuf> {
+pub fn steam_path() -> Option<PathBuf> {
     None
 }

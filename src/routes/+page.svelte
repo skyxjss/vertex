@@ -20,11 +20,15 @@
     .finally(() => (loading = false));
 
   let owned = $state<Game[]>([]);
+  let ownedSource = $state<'api' | 'local'>('local');
   let ownedError = $state('');
   function reloadOwned() {
     ownedError = '';
     loadOwned()
-      .then((o) => (owned = o))
+      .then((o) => {
+        owned = o.games;
+        ownedSource = o.source;
+      })
       .catch((e) => {
         owned = [];
         ownedError = String(e);
@@ -130,11 +134,21 @@
           {#if view === 'home'}
             <HomeView {games} {loading} {error} onAll={openLibrary} />
           {:else if view === 'library'}
-            <LibraryView games={library} {query} {loading} {error} bind:filter bind:sort bind:install />
+            <LibraryView
+              games={library}
+              {query}
+              {loading}
+              {error}
+              partial={ownedSource === 'local'}
+              onSettings={() => (view = 'settings')}
+              bind:filter
+              bind:sort
+              bind:install
+            />
           {:else if view === 'system'}
             <SystemView {games} {loading} />
           {:else if view === 'settings'}
-            <SettingsView onSteamChange={reloadOwned} ownedCount={owned.length} {ownedError} />
+            <SettingsView onSteamChange={reloadOwned} ownedCount={owned.length} {ownedSource} {ownedError} />
           {:else}
             <p class="empty">{titles[view][0]} gibt es noch nicht.</p>
           {/if}

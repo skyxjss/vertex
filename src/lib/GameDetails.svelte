@@ -16,10 +16,12 @@
     storeDetails,
     storePageUrl,
     openInstallDir,
+    removeCustomGame,
     type Game,
     type StoreDetails
   } from './games';
   import { favorites } from './favorites.svelte';
+  import { editor, openEditor, library } from './details.svelte';
   import { trimmedLogo } from './trim';
   import { duration, type Session } from './playtime';
   import { dur, ease } from './motion';
@@ -54,7 +56,25 @@
     onClose();
     opener?.focus?.();
   }
+  // Own games: remove asks once more before it happens.
+  let confirmRemove = $state(false);
+  $effect(() => {
+    game.id;
+    confirmRemove = false;
+  });
+  async function remove() {
+    if (!confirmRemove) {
+      confirmRemove = true;
+      return;
+    }
+    await removeCustomGame(game.id);
+    favorites.has(game.id) && favorites.toggle(game.id);
+    library.reload();
+    close();
+  }
+
   function onKey(e: KeyboardEvent) {
+    if (editor.open) return; // the editor on top handles its own keys
     if (e.key === 'Escape') {
       e.preventDefault();
       close();
@@ -145,6 +165,16 @@
         <button class="btn" onclick={() => openInstallDir(game)}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6h6l2 2h10v11H3z" /></svg>
           Folder
+        </button>
+      {/if}
+      {#if game.store === 'custom'}
+        <button class="btn" onclick={() => openEditor(game)}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></svg>
+          Edit
+        </button>
+        <button class="btn" class:danger={confirmRemove} onclick={remove}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+          {confirmRemove ? 'Really remove?' : 'Remove'}
         </button>
       {/if}
       {#if page}
@@ -326,6 +356,9 @@
   }
   .btn.primary:hover {
     background: var(--primary-hover, var(--text));
+  }
+  .btn.danger {
+    border-color: var(--text);
   }
   .btn:focus-visible {
     outline: 2px solid var(--focus);

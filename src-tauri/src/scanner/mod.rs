@@ -13,6 +13,8 @@ use serde::Serialize;
 pub enum Store {
     Steam,
     Epic,
+    /// Von Hand hinzugefügte .exe.
+    Custom,
 }
 
 #[derive(Debug, Clone, Serialize)]

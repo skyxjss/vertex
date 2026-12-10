@@ -3,7 +3,8 @@ import { prefs } from './prefs.svelte';
 import { minimizeWindow } from './window';
 import { favorites } from './favorites.svelte';
 
-export type Store = 'steam' | 'epic';
+/** 'custom': an .exe added by hand. */
+export type Store = 'steam' | 'epic' | 'custom';
 export type LibrarySort = 'name' | 'recent' | 'playtime' | 'size';
 export type InstallFilter = 'installed' | 'all' | 'uninstalled';
 export const matchesInstall = (g: Game, f: InstallFilter) => f === 'all' || g.installed === (f === 'installed');
@@ -43,7 +44,7 @@ export const heroUrl = (g: Game) => g.hero ?? steamImage(g, 'library_hero.jpg');
 export const logoUrl = (g: Game) => g.logo ?? steamImage(g, 'logo.png');
 /** Small round icon; without a Steam icon the cover is cropped instead. */
 export const iconUrl = (g: Game) => g.icon ?? coverUrl(g);
-export const storeName = (s: Store) => (s === 'steam' ? 'Steam' : 'Epic Games');
+export const storeName = (s: Store) => (s === 'steam' ? 'Steam' : s === 'epic' ? 'Epic Games' : 'Other');
 
 export const ago = (ts?: number) => {
   if (!ts) return '';
@@ -122,7 +123,8 @@ const dummyOwned: Game[] = [
 ];
 
 /** Installierte Spiele vom Rust-Scanner (Steam + Epic); im Browser die Dummy-Daten. */
-export const loadGames = (): Promise<Game[]> => (isTauri() ? invoke<Game[]>('scan_games') : Promise.resolve(dummyGames));
+export const loadGames = (): Promise<Game[]> =>
+  isTauri() ? invoke<Game[]>('scan_games') : Promise.resolve([...dummyGames, ...browserCustom]);
 
 export interface SteamLibrary {
   games: Game[];
@@ -240,4 +242,50 @@ export function formatEpicReport(r: EpicReport) {
   lines.push(`Found (${r.found.length}): ${r.found.join(', ') || '–'}`);
   for (const s of r.skipped) lines.push(`Skipped: ${s}`);
   return lines.join('\n');
+}
+
+// ---------- Own games (any .exe) ----------
+
+/** Browser preview only: added games live in memory. */
+const browserCustom: Game[] = [];
+
+export interface PickedExe {
+  path: string;
+  /** Suggested from the file name, e.g. "Minecraft Launcher". */
+  title: string;
+}
+
+/** File dialog for an .exe; undefined when cancelled. */
+export const pickExe = async (): Promise<PickedExe | undefined> =>
+  isTauri()
+    ? ((await invoke<PickedExe | null>('pick_exe')) ?? undefined)
+    : { path: 'C:\\Games\\Minecraft\\MinecraftLauncher.exe', title: 'Minecraft Launcher' };
+
+/** File dialog for a cover image; undefined when cancelled. */
+export const pickImage = async (): Promise<string | undefined> =>
+  isTauri() ? ((await invoke<string | null>('pick_image')) ?? undefined) : undefined;
+
+export async function addCustomGame(exe: string, title: string, cover?: string): Promise<Game> {
+  if (isTauri()) return invoke<Game>('custom_add', { exe, title, cover: cover ?? null });
+  const g: Game = {
+    id: `custom:${browserCustom.length}`,
+    title,
+    store: 'custom',
+    installDir: exe.replace(/\\[^\\]+$/, ''),
+    installed: true
+  };
+  browserCustom.push(g);
+  return g;
+}
+
+export async function updateCustomGame(id: string, title?: string, cover?: string) {
+  if (isTauri()) return invoke<void>('custom_update', { id, title: title ?? null, cover: cover ?? null });
+  const g = browserCustom.find((x) => x.id === id);
+  if (g && title) g.title = title;
+}
+
+export async function removeCustomGame(id: string) {
+  if (isTauri()) return invoke<void>('custom_remove', { id });
+  const i = browserCustom.findIndex((x) => x.id === id);
+  if (i >= 0) browserCustom.splice(i, 1);
 }

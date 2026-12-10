@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::scanner::{self, Game};
+use crate::scanner::Game;
 
 const TICK: Duration = Duration::from_secs(10);
 /// Kürzere Sitzungen (Launcher-Checks, Abstürze beim Start) werden nicht gespeichert.
@@ -139,7 +139,7 @@ fn running_games(games: &[Watched], exes: &[String]) -> HashSet<String> {
 }
 
 impl Tracker {
-    fn set_games(&self, games: &[Game]) {
+    pub fn set_games(&self, games: &[Game]) {
         let watched = watch_list(games);
         self.0.lock().unwrap_or_else(|e| e.into_inner()).games = watched;
     }
@@ -231,7 +231,7 @@ pub fn start(app: AppHandle, enabled: bool) {
         loop {
             let tracker = app.state::<Tracker>();
             if ticks % RESCAN_TICKS == 0 {
-                tracker.set_games(&scanner::scan_all());
+                tracker.set_games(&crate::custom::scan_all(&app));
             }
             if let Some(sys) = sys.as_mut() {
                 tracker.tick(&app, sys);

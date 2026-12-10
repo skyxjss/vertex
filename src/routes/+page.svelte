@@ -8,7 +8,8 @@
   import TopBar from '$lib/TopBar.svelte';
   import { loadGames, loadOwned, mergeLibrary, matchesInstall, matchesFilter, type Game, type InstallFilter, type LibrarySort, type LibraryFilter } from '$lib/games';
   import GameDetails from '$lib/GameDetails.svelte';
-  import { details, closeDetails } from '$lib/details.svelte';
+  import GameEditor from '$lib/GameEditor.svelte';
+  import { details, closeDetails, editor, openEditor, closeEditor, library as libraryHooks } from '$lib/details.svelte';
   import { getSettings, steamAccounts } from '$lib/settings';
   import { loadSessions, onPlaytimeChanged, type Session } from '$lib/playtime';
   import { prefs, applyMotion } from '$lib/prefs.svelte';
@@ -27,6 +28,16 @@
     for (const s of sessions) last.set(s.gameId, Math.max(last.get(s.gameId) ?? 0, s.end));
     return mergeLibrary(games, owned).map((g) => (!g.lastPlayed && last.has(g.id) ? { ...g, lastPlayed: last.get(g.id) } : g));
   });
+
+  libraryHooks.reload = () => void loadInstalled();
+  /** After adding/editing an own game: reload, then show the fresh entry in the info window. */
+  async function onEditorSaved(added?: Game) {
+    const id = added?.id ?? editor.edit?.id;
+    closeEditor();
+    await loadInstalled();
+    const fresh = games.find((g) => g.id === id);
+    if (fresh) details.game = fresh;
+  }
 
   async function loadInstalled() {
     try {
@@ -152,7 +163,7 @@
     }, slideMs() + 150);
   }
   function onWheel(e: WheelEvent) {
-    if (busy || details.game || e.defaultPrevented || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    if (busy || details.game || editor.open || e.defaultPrevented || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     const dy = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
     clearTimeout(wheelIdle);
     wheelIdle = setTimeout(() => (wheelSum = 0), 250);
@@ -173,7 +184,7 @@
 
   async function onKey(e: KeyboardEvent) {
     const typing = document.activeElement instanceof HTMLInputElement;
-    if (details.game) return;
+    if (details.game || editor.open) return;
     if (view === 'home' && !typing && (e.key === 'ArrowDown' || e.key === 'PageDown')) {
       e.preventDefault();
       go('library', 1);
@@ -230,11 +241,17 @@
                 </p>
               </div>
               {#if view === 'library'}
+                <div class="tools">
                 <label class="search">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
                   <input bind:this={searchEl} type="search" aria-label="Search games" placeholder="Search games" bind:value={query} />
                   <kbd>Ctrl K</kbd>
                 </label>
+                <button class="add" onclick={() => openEditor()} title="Add a game from an .exe">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                  Add game
+                </button>
+                </div>
               {/if}
             </header>
 
@@ -287,6 +304,9 @@
 
   {#if details.game}
     <GameDetails game={details.game} {sessions} onClose={closeDetails} />
+  {/if}
+  {#if editor.open}
+    <GameEditor edit={editor.edit} onClose={closeEditor} onSaved={onEditorSaved} />
   {/if}
 </div>
 
@@ -412,4 +432,35 @@
   }
 
 
+  .add {
+    flex: none;
+    height: 40px;
+    padding: 0 var(--space-2);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease);
+  }
+  .add:hover {
+    background: var(--active);
+  }
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex: 0 1 480px;
+    min-width: 0;
+  }
+  .tools .search {
+    flex: 1;
+    max-width: none;
+    width: auto;
+  }
 </style>

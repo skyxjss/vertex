@@ -1,3 +1,4 @@
+mod custom;
 mod scanner;
 mod settings;
 mod steam_store;
@@ -6,14 +7,14 @@ mod system;
 mod tracker;
 
 use serde::Serialize;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
 
 /// Liefert alle installierten Spiele aus Steam und Epic.
 #[tauri::command]
-async fn scan_games() -> Result<Vec<scanner::Game>, String> {
+async fn scan_games(app: AppHandle) -> Result<Vec<scanner::Game>, String> {
     // Dateisystem und Registry blockieren: nicht auf dem Async-Runtime-Thread ausführen.
-    tauri::async_runtime::spawn_blocking(scanner::scan_all)
+    tauri::async_runtime::spawn_blocking(move || custom::scan_all(&app))
         .await
         .map_err(|e| e.to_string())
 }
@@ -141,6 +142,9 @@ fn open_data_dir(app: AppHandle) -> Result<(), String> {
 /// Startet ein Spiel über seinen Launcher (Steam oder Epic).
 #[tauri::command]
 fn launch_game(app: AppHandle, id: String) -> Result<(), String> {
+    if id.starts_with("custom:") {
+        return custom::launch(&app, &id);
+    }
     let url = if let Some(appid) = id.strip_prefix("steam:") {
         if appid.is_empty() || !appid.chars().all(|c| c.is_ascii_digit()) {
             return Err("Ungültige App-ID.".into());
@@ -168,6 +172,82 @@ fn steam_install(app: AppHandle, app_id: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+#[derive(serde::Serialize)]
+struct PickedExe {
+    path: String,
+    title: String,
+}
+
+/// Dateidialog für eine .exe; None, wenn abgebrochen.
+#[tauri::command]
+async fn pick_exe(app: AppHandle) -> Result<Option<PickedExe>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    tauri::async_runtime::spawn_blocking(move || {
+        let file = app
+            .dialog()
+            .file()
+            .set_title("Spiel auswählen")
+            .add_filter("Programme", &["exe"])
+            .blocking_pick_file()?;
+        let path = file.into_path().ok()?;
+        Some(PickedExe { title: custom::suggest_title(&path), path: path.display().to_string() })
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Dateidialog für ein Cover-Bild; None, wenn abgebrochen.
+#[tauri::command]
+async fn pick_image(app: AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    tauri::async_runtime::spawn_blocking(move || {
+        let file = app
+            .dialog()
+            .file()
+            .set_title("Cover auswählen")
+            .add_filter("Bilder", &["png", "jpg", "jpeg", "webp"])
+            .blocking_pick_file()?;
+        file.into_path().ok().map(|p| p.display().to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Eigene Spiele ändern sich: Tracking sofort mitziehen.
+fn refresh_tracking(app: &AppHandle) {
+    let games = custom::scan_all(app);
+    app.state::<tracker::Tracker>().set_games(&games);
+}
+
+#[tauri::command]
+async fn custom_add(app: AppHandle, exe: String, title: String, cover: Option<String>) -> Result<scanner::Game, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let game = custom::add(&app, &exe, &title, cover.as_deref())?;
+        refresh_tracking(&app);
+        Ok(game)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn custom_update(app: AppHandle, id: String, title: Option<String>, cover: Option<String>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || custom::update(&app, &id, title.as_deref(), cover.as_deref()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn custom_remove(app: AppHandle, id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        custom::remove(&app, &id)?;
+        refresh_tracking(&app);
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Was der Epic-Scan gefunden und übersprungen hat (Settings > About).
 #[tauri::command]
 async fn epic_report() -> Result<scanner::epic::Report, String> {
@@ -190,8 +270,9 @@ async fn steam_app_details(app_id: String) -> Result<steam_store::AppDetails, St
 /// Öffnet den Installationsordner eines installierten Spiels. Nur Ordner aus dem eigenen Scan, kein freier Pfad.
 #[tauri::command]
 async fn open_install_dir(app: AppHandle, id: String) -> Result<(), String> {
+    let app2 = app.clone();
     let dir = tauri::async_runtime::spawn_blocking(move || {
-        scanner::scan_all()
+        custom::scan_all(&app2)
             .into_iter()
             .find(|g| g.id == id && g.installed && !g.install_dir.is_empty())
             .map(|g| g.install_dir)
@@ -206,6 +287,7 @@ async fn open_install_dir(app: AppHandle, id: String) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(system::Monitor::default())
         .manage(tracker::Tracker::default())
         .setup(|app| {
@@ -229,7 +311,12 @@ pub fn run() {
             open_data_dir,
             steam_app_details,
             open_install_dir,
-            epic_report
+            epic_report,
+            pick_exe,
+            pick_image,
+            custom_add,
+            custom_update,
+            custom_remove
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -40,12 +40,14 @@
     ['uninstalled', 'Not installed']
   ];
 
-  const filters: [LibraryFilter, string][] = [
+  // "Other" (own .exe games) only once there is one.
+  const filters = $derived<[LibraryFilter, string][]>([
     ['all', 'All'],
     ['favorites', 'Favorites'],
     ['steam', 'Steam'],
-    ['epic', 'Epic Games']
-  ];
+    ['epic', 'Epic Games'],
+    ...(games.some((g) => g.store === 'custom') ? [['custom', 'Other'] as [LibraryFilter, string]] : [])
+  ]);
   const sorts: [LibrarySort, string][] = [
     ['name', 'Name'],
     ['recent', 'Recent'],

@@ -1,14 +1,13 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { fade, fly } from 'svelte/transition';
-  import Row from '$lib/Row.svelte';
-  import Cover from '$lib/Cover.svelte';
-  import Chips from '$lib/Chips.svelte';
+  import { onMount, untrack } from 'svelte';
+  import { fade } from 'svelte/transition';
+  import HomeView from '$lib/HomeView.svelte';
+  import LibraryView from '$lib/LibraryView.svelte';
   import Sidebar, { type View } from '$lib/Sidebar.svelte';
   import SystemView from '$lib/SystemView.svelte';
   import Profile from '$lib/Profile.svelte';
-  import { loadGames, heroUrl, storeName, ago, formatPlaytime, type Game, type Store } from '$lib/games';
-  import { dur, ease, rise, stagger } from '$lib/motion';
+  import { loadGames, type Game, type LibrarySort, type Store } from '$lib/games';
+  import { dur, ease } from '$lib/motion';
 
   let games = $state<Game[]>([]);
   let loading = $state(true);
@@ -24,10 +23,10 @@
 
   let query = $state('');
   let filter = $state<'all' | Store>('all');
+  let sort = $state<LibrarySort>('name');
   let view = $state<View>('home');
   let searchEl = $state<HTMLInputElement>();
   let mainEl = $state<HTMLElement>();
-  const isLibrary = $derived(view === 'home' || view === 'library');
 
   const titles: Record<View, [string, string?]> = {
     home: ['Home'],
@@ -37,31 +36,28 @@
     settings: ['Settings', 'Coming soon']
   };
 
-  // Each view starts at the top.
+  // Each view starts at the top; the search only applies to the library.
   $effect(() => {
-    view;
-    mainEl?.scrollTo({ top: 0 });
+    const v = view;
+    untrack(() => {
+      mainEl?.scrollTo({ top: 0 });
+      if (v !== 'library') query = '';
+    });
   });
 
-
-
-  const visible = $derived(
+  const shownCount = $derived(
     games.filter(
       (g) => g.title.toLowerCase().includes(query.trim().toLowerCase()) && (filter === 'all' || g.store === filter)
-    )
+    ).length
   );
-  const recent = $derived(
-    visible.filter((g) => g.lastPlayed).sort((a, b) => b.lastPlayed! - a.lastPlayed!).slice(0, 8)
-  );
-  const hero = $derived(query ? undefined : recent[0]);
-  const steam = $derived(visible.filter((g) => g.store === 'steam'));
-  const epic = $derived(visible.filter((g) => g.store === 'epic'));
 
-  const chips: ['all' | Store, string][] = [
-    ['all', 'All games'],
-    ['steam', 'Steam'],
-    ['epic', 'Epic Games']
-  ];
+  function openLibrary(by?: LibrarySort) {
+    if (by) {
+      sort = by;
+      filter = 'all';
+    }
+    view = 'library';
+  }
 
   function onKey(e: KeyboardEvent) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -88,6 +84,7 @@
           <p class="sub">
             {#if titles[view][1]}{titles[view][1]}
             {:else if loading}Scanning installed games…
+            {:else if view === 'library' && shownCount !== games.length}{shownCount} of {games.length} games
             {:else}{games.length} games installed{/if}
           </p>
         </div>
@@ -95,8 +92,8 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input bind:this={searchEl} type="search" aria-label="Search games" placeholder="Search games" bind:value={query}
             oninput={() => {
-              // Searching from another view jumps back to the games.
-              if (!isLibrary) view = 'home';
+              // Search lives in the library.
+              if (view !== 'library') view = 'library';
             }}
           />
           <kbd>Ctrl K</kbd>
@@ -108,48 +105,10 @@
 
       {#key view}
         <div class="view" in:fade={{ duration: dur.base(), easing: ease }}>
-          {#if isLibrary}
-            {#if hero}
-              {#key hero.id}
-                <section class="hero" in:fly|global={rise()}>
-                  <div class="kenburns">
-                    <Cover src={heroUrl(hero)} title={hero.title} />
-                  </div>
-                  <div class="hero-body" in:fly|global={rise(stagger(4))}>
-                    <div class="kicker">Jump back in</div>
-                    <h2>{hero.title}</h2>
-                    <div class="facts">
-                      <span>{storeName(hero.store)}</span>
-                      <span>Last played {ago(hero.lastPlayed).toLowerCase()}</span>
-                      {#if hero.playtimeMinutes}<span>{formatPlaytime(hero.playtimeMinutes)} played</span>{/if}
-                    </div>
-                    <div class="actions">
-                      <button class="btn primary">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg>
-                        Play
-                      </button>
-                      <button class="btn ghost">Details</button>
-                    </div>
-                  </div>
-                </section>
-              {/key}
-            {/if}
-
-            <div class="filters" in:fly|global={rise(stagger(2))}>
-              <Chips options={chips} bind:value={filter} />
-            </div>
-
-            <Row title="Last Played" games={recent} wide order={1} />
-            <Row title="Steam" games={steam} order={2} />
-            <Row title="Epic Games" games={epic} order={3} />
-
-            {#if error}
-              <p class="empty" in:fade={{ duration: dur.base() }}>Scan fehlgeschlagen: {error}</p>
-            {:else if !loading && !visible.length}
-              <p class="empty" in:fade={{ duration: dur.base() }}>
-                {query ? `No games match “${query.trim()}”.` : 'Keine Spiele gefunden.'}
-              </p>
-            {/if}
+          {#if view === 'home'}
+            <HomeView {games} {loading} {error} onAll={openLibrary} />
+          {:else if view === 'library'}
+            <LibraryView {games} {query} {loading} {error} bind:filter bind:sort />
           {:else if view === 'system'}
             <SystemView {games} {loading} />
           {:else}
@@ -251,106 +210,6 @@
     border: 1px solid var(--border);
     border-radius: 6px;
     padding: 2px 6px;
-  }
-
-  /* Hero */
-  .hero {
-    position: relative;
-    height: 320px;
-    border-radius: var(--radius-card);
-    overflow: hidden;
-    margin-bottom: var(--space-4);
-    box-shadow: 0 0 0 1px var(--border);
-    isolation: isolate;
-  }
-  .kenburns {
-    position: absolute;
-    inset: 0;
-    /* Darken the art for legible text without a gradient overlay. */
-    filter: brightness(0.4);
-    animation: kenburns var(--kenburns) ease-in-out infinite alternate;
-    transform-origin: 70% 40%;
-  }
-  @keyframes kenburns {
-    from { transform: scale(1); }
-    to { transform: scale(1.08); }
-  }
-  .hero-body {
-    position: absolute;
-    left: var(--space-5);
-    bottom: var(--space-5);
-    max-width: 560px;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-  .kicker {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--text-2);
-  }
-  h2 {
-    margin: 0;
-    font-size: 40px;
-    font-weight: 700;
-    letter-spacing: -0.035em;
-    line-height: 1;
-  }
-  .facts {
-    display: flex;
-    gap: var(--space-2);
-    font-size: 13px;
-    color: var(--text-2);
-  }
-  .facts span + span::before {
-    content: '·';
-    margin-right: var(--space-2);
-    color: var(--text-3);
-  }
-  .actions {
-    display: flex;
-    gap: var(--space-1);
-    margin-top: var(--space-1);
-  }
-
-  /* Buttons */
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    height: 40px;
-    padding: 0 var(--space-3);
-    border-radius: var(--radius-button);
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition:
-      background var(--dur-fast) var(--ease),
-      border-color var(--dur-fast) var(--ease),
-      transform var(--dur-fast) var(--ease);
-  }
-  .btn:active {
-    transform: scale(0.98);
-  }
-  .primary {
-    border: 1px solid var(--primary);
-    background: var(--primary);
-    color: var(--on-primary);
-  }
-  .primary:hover {
-    background: var(--primary-hover);
-  }
-  .ghost {
-    border: 1px solid var(--border-strong);
-    background: transparent;
-    color: var(--text);
-  }
-  .ghost:hover {
-    background: var(--active);
-  }
-
-  .filters {
-    margin-bottom: var(--space-4);
   }
 
   .empty {

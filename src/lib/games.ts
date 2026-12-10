@@ -1,6 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
 export type Store = 'steam' | 'epic';
+export type LibrarySort = 'name' | 'recent' | 'playtime' | 'size';
 
 export interface Game {
   id: string; // "steam:<appid>" or "epic:<app name>"
@@ -48,6 +49,19 @@ export const formatPlaytime = (m?: number) => {
   const h = m / 60;
   return `${h >= 10 ? Math.round(h) : h.toFixed(1)} h`;
 };
+
+const byName = (a: Game, b: Game) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
+/** Sorts a copy; games without the value go last, by name. */
+export function sortGames(games: Game[], sort: LibrarySort) {
+  const key: Record<LibrarySort, (g: Game) => number | undefined> = {
+    name: () => 0,
+    recent: (g) => g.lastPlayed,
+    playtime: (g) => g.playtimeMinutes,
+    size: (g) => g.sizeBytes
+  };
+  const k = key[sort];
+  return [...games].sort((a, b) => (k(b) ?? -1) - (k(a) ?? -1) || byName(a, b));
+}
 
 // Dummy-Daten für den Browser (npm run dev ohne Tauri).
 const now = Math.floor(Date.now() / 1000);

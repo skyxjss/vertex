@@ -1,6 +1,6 @@
 <script lang="ts" generics="T extends string">
   // Segmented filter: a white pill slides to the selected chip.
-  let { options, value = $bindable() }: { options: [T, string][]; value: T } = $props();
+  let { options, value = $bindable(), label }: { options: [T, string][]; value: T; label: string } = $props();
 
   let chips = $state<HTMLButtonElement[]>([]);
   let pill = $state({ x: 0, w: 0 });
@@ -26,7 +26,7 @@
   });
 </script>
 
-<div class="chips" role="group" aria-label="Filter by store">
+<div class="chips" role="group" aria-label={label}>
   <span class="pill" class:placed aria-hidden="true" style:width="{pill.w}px" style:transform="translateX({pill.x}px)"></span>
   {#each options as [id, label], i}
     <button

@@ -4,7 +4,8 @@
   import Chips from './Chips.svelte';
   import GameCard from './GameCard.svelte';
   import Row from './Row.svelte';
-  import { sortGames, matchesInstall, playedAgo, storeName, ago, formatPlaytime, formatBytes, type Game, type LibrarySort, type InstallFilter, type Store } from './games';
+  import { sortGames, matchesInstall, matchesFilter, playedAgo, storeName, ago, formatPlaytime, formatBytes, type Game, type LibrarySort, type InstallFilter, type LibraryFilter } from './games';
+  import { favorites } from './favorites.svelte';
   import { dur, ease, rise, stagger } from './motion';
 
   // Every game as a grid: search, store filter and sorting.
@@ -23,7 +24,7 @@
     query: string;
     loading: boolean;
     error: string;
-    filter: 'all' | Store;
+    filter: LibraryFilter;
     sort: LibrarySort;
     install: InstallFilter;
     /** Not-installed games come from local Steam files only, so the list is incomplete. */
@@ -39,8 +40,9 @@
     ['uninstalled', 'Not installed']
   ];
 
-  const filters: ['all' | Store, string][] = [
+  const filters: [LibraryFilter, string][] = [
     ['all', 'All'],
+    ['favorites', 'Favorites'],
     ['steam', 'Steam'],
     ['epic', 'Epic Games']
   ];
@@ -56,7 +58,7 @@
       games.filter(
         (g) =>
           g.title.toLowerCase().includes(query.trim().toLowerCase()) &&
-          (filter === 'all' || g.store === filter) &&
+          matchesFilter(g, filter) &&
           matchesInstall(g, hasUninstalled ? install : 'all')
       ),
       sort
@@ -65,6 +67,7 @@
 
   // Rows (moved here from Home) show while browsing; a search or filter goes straight to the grid.
   const browsing = $derived(!query.trim() && filter === 'all');
+  const favoriteGames = $derived(sortGames(games.filter((g) => favorites.has(g.id)), 'name'));
   const recent = $derived(
     games
       .filter((g) => g.installed && g.lastPlayed)
@@ -100,6 +103,7 @@
 </script>
 
 {#if browsing}
+  <Row title="Favorites" games={favoriteGames} order={0} onAll={() => (filter = 'favorites')} meta={(g) => (g.installed ? storeName(g.store) : 'Not installed')} />
   <Row title="Last Played" games={recent} wide order={0} onAll={() => seeAll('recent')} meta={(g) => playedAgo(g.lastPlayed)} />
   <Row title="Most Played" games={mostPlayed} order={1} onAll={() => seeAll('playtime')} meta={(g) => `${formatPlaytime(g.playtimeMinutes)} played`} />
   <h2 class="all-title" in:fly|global={rise(stagger(6))}>All games</h2>
@@ -129,7 +133,11 @@
   <p class="empty" in:fade={{ duration: dur.base() }}>Scan fehlgeschlagen: {error}</p>
 {:else if !loading && !shown.length}
   <p class="empty" in:fade={{ duration: dur.base() }}>
-    {query.trim() ? `No games match “${query.trim()}”.` : 'Keine Spiele gefunden.'}
+    {query.trim()
+      ? `No games match “${query.trim()}”.`
+      : filter === 'favorites'
+        ? 'Noch keine Favoriten. Öffne ein Spiel und tippe auf „Favorite“.'
+        : 'Keine Spiele gefunden.'}
   </p>
 {:else}
   <div class="grid">

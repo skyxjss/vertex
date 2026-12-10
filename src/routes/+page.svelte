@@ -6,7 +6,9 @@
   import SettingsPage, { type SettingsTab } from '$lib/SettingsPage.svelte';
   import Sidebar, { type View } from '$lib/Sidebar.svelte';
   import TopBar from '$lib/TopBar.svelte';
-  import { loadGames, loadOwned, mergeLibrary, matchesInstall, type Game, type InstallFilter, type LibrarySort, type Store } from '$lib/games';
+  import { loadGames, loadOwned, mergeLibrary, matchesInstall, matchesFilter, type Game, type InstallFilter, type LibrarySort, type LibraryFilter } from '$lib/games';
+  import GameDetails from '$lib/GameDetails.svelte';
+  import { details, closeDetails } from '$lib/details.svelte';
   import { getSettings, steamAccounts } from '$lib/settings';
   import { loadSessions, onPlaytimeChanged, type Session } from '$lib/playtime';
   import { prefs, applyMotion } from '$lib/prefs.svelte';
@@ -89,7 +91,7 @@
   let view = $state<View>(prefs.startView);
   let settingsTab = $state<SettingsTab>('general');
   let query = $state('');
-  let filter = $state<'all' | Store>('all');
+  let filter = $state<LibraryFilter>('all');
   let sort = $state<LibrarySort>('name');
   let install = $state<InstallFilter>('all');
   let searchEl = $state<HTMLInputElement>();
@@ -122,7 +124,7 @@
     library.filter(
       (g) =>
         g.title.toLowerCase().includes(query.trim().toLowerCase()) &&
-        (filter === 'all' || g.store === filter) &&
+        matchesFilter(g, filter) &&
         matchesInstall(g, library.some((x) => !x.installed) ? install : 'all')
     ).length
   );
@@ -145,7 +147,7 @@
     }, slideMs() + 150);
   }
   function onWheel(e: WheelEvent) {
-    if (busy || e.defaultPrevented || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    if (busy || details.game || e.defaultPrevented || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     const dy = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
     clearTimeout(wheelIdle);
     wheelIdle = setTimeout(() => (wheelSum = 0), 250);
@@ -166,6 +168,7 @@
 
   async function onKey(e: KeyboardEvent) {
     const typing = document.activeElement instanceof HTMLInputElement;
+    if (details.game) return;
     if (view === 'home' && !typing && (e.key === 'ArrowDown' || e.key === 'PageDown')) {
       e.preventDefault();
       go('library', 1);
@@ -276,6 +279,10 @@
       </div>
     {/if}
   </main>
+
+  {#if details.game}
+    <GameDetails game={details.game} {sessions} onClose={closeDetails} />
+  {/if}
 </div>
 
 <style>

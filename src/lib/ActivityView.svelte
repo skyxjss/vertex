@@ -3,7 +3,8 @@
   import GameIcon from './GameIcon.svelte';
   import PlayHeatmap from './PlayHeatmap.svelte';
   import DailyBars from './DailyBars.svelte';
-  import { playedAgo, formatPlaytime, storeName, launchGame, type Game, type Store } from './games';
+  import { playedAgo, formatPlaytime, storeName, type Game, type Store } from './games';
+  import { openDetails } from './details.svelte';
   import { perDay, perGame, lastDays, streaks, duration, dayKey, addDays, startOfToday, type Session } from './playtime';
   import { rise, stagger } from './motion';
 
@@ -126,7 +127,7 @@
         <div class="day">{group.label}</div>
         {#each group.items as s (s.gameId + s.start)}
           {@const g = gameFor(s.gameId, s.title)}
-          <button class="session" onclick={() => launchGame(g)} title={g.installed ? `Play ${s.title}` : s.title}>
+          <button class="session" onclick={() => openDetails(g)} title="{s.title}: details">
             <GameIcon game={g} size={32} />
             <span class="s-title">{s.title}</span>
             <span class="s-time">{time(s.start)} – {s.live ? 'now' : time(s.end)}</span>
@@ -154,7 +155,7 @@
     <h2>Recently played <span class="muted">· from Steam</span></h2>
     <div class="log">
       {#each steamRecent as g (g.id)}
-        <button class="session" onclick={() => launchGame(g)} title={g.installed ? `Play ${g.title}` : `Install ${g.title}`}>
+        <button class="session" onclick={() => openDetails(g)} title="{g.title}: details">
           <GameIcon game={g} size={32} />
           <span class="s-title">{g.title}</span>
           <span class="s-time">{playedAgo(g.lastPlayed)}</span>

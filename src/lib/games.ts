@@ -1,11 +1,17 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { prefs } from './prefs.svelte';
 import { minimizeWindow } from './window';
+import { favorites } from './favorites.svelte';
 
 export type Store = 'steam' | 'epic';
 export type LibrarySort = 'name' | 'recent' | 'playtime' | 'size';
 export type InstallFilter = 'installed' | 'all' | 'uninstalled';
 export const matchesInstall = (g: Game, f: InstallFilter) => f === 'all' || g.installed === (f === 'installed');
+
+/** Library filter: everything, favorites only, or one store. */
+export type LibraryFilter = 'all' | 'favorites' | Store;
+export const matchesFilter = (g: Game, f: LibraryFilter) =>
+  f === 'all' || (f === 'favorites' ? favorites.has(g.id) : g.store === f);
 
 export interface Game {
   id: string; // "steam:<appid>" or "epic:<app name>"
@@ -156,3 +162,48 @@ export async function launchGame(g: Game) {
 /** Öffnet den Installationsdialog von Steam. */
 export const installGame = (g: Game) =>
   g.store === 'steam' && isTauri() ? invoke('steam_install', { appId: g.id.slice('steam:'.length) }) : Promise.resolve();
+
+// ---------- Game details (info window) ----------
+
+/** Short store info; Steam only (Epic has no public endpoint). */
+export interface StoreDetails {
+  description: string;
+  developers: string[];
+  publishers: string[];
+  genres: string[];
+  release: string;
+  metacritic?: number;
+  website: string;
+}
+
+const detailsCache = new Map<string, Promise<StoreDetails | undefined>>();
+
+/** Store details for a game, cached for the session. Undefined when there are none. */
+export function storeDetails(g: Game): Promise<StoreDetails | undefined> {
+  const appId = g.id.startsWith('steam:') ? g.id.slice(6) : '';
+  if (!appId) return Promise.resolve(undefined);
+  let p = detailsCache.get(appId);
+  if (!p) {
+    p = isTauri()
+      ? invoke<StoreDetails>('steam_app_details', { appId }).catch(() => {
+          detailsCache.delete(appId); // try again next time
+          return undefined;
+        })
+      : Promise.resolve({
+          description: `${g.title} is a game in your library. In the desktop app this text comes from the Steam store.`,
+          developers: ['Studio'],
+          publishers: ['Publisher'],
+          genres: ['Action', 'Adventure'],
+          release: '1 Jan, 2020',
+          metacritic: 88,
+          website: ''
+        });
+    detailsCache.set(appId, p);
+  }
+  return p;
+}
+
+/** Store page in the browser (Steam only). */
+export const storePageUrl = (g: Game) => (g.id.startsWith('steam:') ? `https://store.steampowered.com/app/${g.id.slice(6)}` : '');
+
+export const openInstallDir = (g: Game) => (isTauri() ? invoke<void>('open_install_dir', { id: g.id }) : Promise.resolve());

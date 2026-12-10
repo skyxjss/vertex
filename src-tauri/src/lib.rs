@@ -1,5 +1,6 @@
 mod scanner;
 mod settings;
+mod steam_store;
 mod steam_web;
 mod system;
 mod tracker;
@@ -167,6 +168,32 @@ fn steam_install(app: AppHandle, app_id: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Kurzinfos aus dem Steam-Store (Beschreibung, Genres, Entwickler, Release).
+#[tauri::command]
+async fn steam_app_details(app_id: String) -> Result<steam_store::AppDetails, String> {
+    if app_id.is_empty() || !app_id.chars().all(|c| c.is_ascii_digit()) {
+        return Err("Ungültige App-ID.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || steam_store::app_details(&app_id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Öffnet den Installationsordner eines installierten Spiels. Nur Ordner aus dem eigenen Scan, kein freier Pfad.
+#[tauri::command]
+async fn open_install_dir(app: AppHandle, id: String) -> Result<(), String> {
+    let dir = tauri::async_runtime::spawn_blocking(move || {
+        scanner::scan_all()
+            .into_iter()
+            .find(|g| g.id == id && g.installed && !g.install_dir.is_empty())
+            .map(|g| g.install_dir)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .ok_or("Installationsordner nicht gefunden.")?;
+    app.opener().open_path(dir, None::<&str>).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -191,7 +218,9 @@ pub fn run() {
             launch_game,
             playtime_sessions,
             set_tracking,
-            open_data_dir
+            open_data_dir,
+            steam_app_details,
+            open_install_dir
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

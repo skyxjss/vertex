@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
-  import { fade } from 'svelte/transition';
   import HomeView from '$lib/HomeView.svelte';
   import LibraryView from '$lib/LibraryView.svelte';
   import ActivityView from '$lib/ActivityView.svelte';
@@ -11,7 +10,7 @@
   import { getSettings, steamAccounts } from '$lib/settings';
   import { loadSessions, onPlaytimeChanged, type Session } from '$lib/playtime';
   import { prefs, applyMotion } from '$lib/prefs.svelte';
-  import { dur, ease } from '$lib/motion';
+  import { nav, slideMs, viewIn, viewOut } from '$lib/nav.svelte';
 
   // Installed games from the scanner, plus the Steam library (owned, maybe not installed).
   let games = $state<Game[]>([]);
@@ -128,7 +127,50 @@
     ).length
   );
 
+  // Home ↔ Library by scrolling: down on Home slides into the library, up at the very top slides back.
+  let busy = false;
+  let wheelSum = 0;
+  let wheelIdle: ReturnType<typeof setTimeout> | undefined;
+  let topSince = 0;
+  function go(v: View, dir: -1 | 1) {
+    if (busy || view === v) return;
+    busy = true;
+    nav.dir = dir;
+    view = v;
+    topSince = performance.now();
+    setTimeout(() => {
+      nav.dir = 0;
+      busy = false;
+      wheelSum = 0;
+    }, slideMs() + 150);
+  }
+  function onWheel(e: WheelEvent) {
+    if (busy || e.defaultPrevented || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    const dy = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+    clearTimeout(wheelIdle);
+    wheelIdle = setTimeout(() => (wheelSum = 0), 250);
+    if (view === 'home' && dy > 0) {
+      wheelSum += dy;
+      if (wheelSum >= 60) go('library', 1);
+    } else if (view === 'library' && dy < 0 && !query && mainEl && mainEl.scrollTop <= 0) {
+      // Only a fresh pull at the top, not the momentum of scrolling up the list.
+      if (performance.now() - topSince < 400) return;
+      wheelSum += dy;
+      if (wheelSum <= -240) go('home', -1);
+    } else wheelSum = 0;
+  }
+  function onMainScroll() {
+    if (mainEl && mainEl.scrollTop > 0) topSince = Infinity;
+    else if (topSince === Infinity) topSince = performance.now();
+  }
+
   async function onKey(e: KeyboardEvent) {
+    const typing = document.activeElement instanceof HTMLInputElement;
+    if (view === 'home' && !typing && (e.key === 'ArrowDown' || e.key === 'PageDown')) {
+      e.preventDefault();
+      go('library', 1);
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       view = 'library';
@@ -159,12 +201,13 @@
   />
   <Sidebar bind:active={view} {refreshing} onRefresh={refresh} />
 
-  <main class="scroll" class:home={view === 'home'} bind:this={mainEl}>
+  <main class="scroll" class:home={view === 'home'} bind:this={mainEl} onwheel={onWheel} onscroll={onMainScroll}>
     {#if ready}
+      <div class="stack">
       {#key view}
-        <div class="view" in:fade={{ duration: dur.base(), easing: ease }}>
+        <div class="view" in:viewIn={{ home: view === 'home' }} out:viewOut>
           {#if view === 'home'}
-            <HomeView game={hero} {loading} {error} onLibrary={() => (view = 'library')} />
+            <HomeView game={hero} {loading} {error} onLibrary={() => go('library', 1)} />
           {:else}
             <header class="head">
               <div>
@@ -230,6 +273,7 @@
           {/if}
         </div>
       {/key}
+      </div>
     {/if}
   </main>
 </div>
@@ -254,7 +298,17 @@
     overflow: hidden;
     padding: var(--topbar-h) var(--space-6) 0 calc(var(--content-left) + var(--space-5));
   }
+  /* Old and new view share one cell, so they can overlap while sliding. */
+  .stack {
+    display: grid;
+    min-height: 100%;
+  }
+  main.home .stack {
+    height: 100%;
+  }
   .view {
+    grid-area: 1 / 1;
+    min-width: 0;
     min-height: 100%;
   }
   main.home .view {

@@ -4,6 +4,7 @@
   import { favorites } from './favorites.svelte';
   import { trimmedLogo } from './trim';
   import { dur, ease, heroStagger } from './motion';
+  import { homeSlide } from './nav.svelte';
 
   // Full-bleed hero: the selected game's art fills the window behind everything.
   let { game, loading, error, onLibrary }: { game?: Game; loading: boolean; error: string; onLibrary: () => void } = $props();
@@ -47,7 +48,7 @@
 </script>
 
 <!-- Backdrop: fixed behind the whole window, crossfades between games. -->
-<div class="backdrop" aria-hidden="true">
+<div class="backdrop" aria-hidden="true" in:homeSlide|global={{ depth: 0.45 }} out:homeSlide|global={{ depth: 0.45, out: true }}>
   <!-- Keyed each over a single game: the old layer keeps its own game while it fades out. -->
   {#each game ? [game] : [] as g (g.id)}
     {@const src = art(g)}
@@ -69,7 +70,7 @@
   <div class="vignette"></div>
 </div>
 
-<section class="hero">
+<section class="hero" in:homeSlide|global out:homeSlide|global={{ out: true }}>
   {#if game}
     {#each [game] as g (g.id)}
       <div class="content">
@@ -117,6 +118,12 @@
       <button class="btn ghost" onclick={onLibrary}>Open library</button>
     </div>
   {/if}
+
+  <!-- Scrolling down (wheel, arrow key or this button) leads into the library. -->
+  <button class="hint" onclick={onLibrary} in:fade|global={{ duration: dur.slow(), delay: heroStagger(4) + dur.crossfade() / 3 }}>
+    Library
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+  </button>
 </section>
 
 <style>
@@ -163,7 +170,8 @@
   .hero {
     position: relative;
     z-index: 1;
-    height: 100%;
+    /* Window height, not 100%: keeps its shape while sliding out under the library layout. */
+    height: calc(100vh - var(--topbar-h));
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -274,5 +282,43 @@
   }
   .empty p {
     margin: 0;
+  }
+
+  .hint {
+    position: absolute;
+    left: 50%;
+    bottom: var(--space-4);
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: var(--space-1) var(--space-2);
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: none;
+    color: var(--text-2);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    text-shadow: 0 1px 8px rgb(0 0 0 / 0.6);
+    transition: color var(--dur-fast) var(--ease);
+  }
+  .hint:hover {
+    color: var(--text);
+  }
+  .hint svg {
+    animation: nudge 2.2s var(--ease) infinite;
+  }
+  @keyframes nudge {
+    0%,
+    60%,
+    100% {
+      transform: translateY(0);
+    }
+    30% {
+      transform: translateY(4px);
+    }
   }
 </style>

@@ -22,7 +22,12 @@ function cubicBezier(x1: number, y1: number, x2: number, y2: number): Easing {
 }
 
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const ms = (name: string) => parseFloat(token(name)) || 0;
+/** Token as milliseconds. The production CSS minifier rewrites "300ms" to ".3s", so honour both units. */
+const ms = (name: string) => {
+  const v = token(name);
+  const n = parseFloat(v) || 0;
+  return v.endsWith('ms') ? n : v.endsWith('s') ? n * 1000 : n;
+};
 
 let cachedEase: Easing | undefined;
 /** The --ease token as an easing function. */

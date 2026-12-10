@@ -31,7 +31,10 @@
 
 <header class="topbar" data-tauri-drag-region>
   <div class="logo" aria-label="Vertex" data-tauri-drag-region>
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5l8 14 8-14" /></svg>
+    <svg width="20" height="22" viewBox="355 310 698 780" fill="currentColor" aria-hidden="true">
+      <path d="M365 320L653 616L531 569L705 1042L877 569L757 616L1043 320L967 677L705 1080L441 677Z" />
+      <path d="M660 688L779 758L660 830Z" />
+    </svg>
   </div>
 
   <div class="right">
@@ -82,9 +85,7 @@
     width: 32px;
     height: 32px;
     margin-left: 6px;
-    border-radius: var(--radius-pill);
-    background: var(--primary);
-    color: var(--on-primary);
+    color: var(--text);
     display: grid;
     place-items: center;
   }

@@ -55,12 +55,12 @@
 
     <Profile {name} {status} {onSettings} />
 
-    <div class="window">
+    <div class="pill window">
       <button aria-label="Minimize" onclick={minimizeWindow}>
-        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2 6h8" /></svg>
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 6h8" /></svg>
       </button>
       <button class="close" aria-label="Close" onclick={closeWindow}>
-        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg>
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg>
       </button>
     </div>
   </div>
@@ -188,17 +188,21 @@
     transition-delay: 200ms;
   }
 
+  /* Own glass pill so the controls stay readable on any hero image. */
   .window {
     display: flex;
-    margin-left: var(--space-1);
+    align-items: center;
+    gap: 2px;
+    padding: 0 3px;
+    margin-left: var(--space-half);
   }
   .window button {
-    width: 36px;
+    width: 32px;
     height: 32px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-pill);
     background: transparent;
-    color: var(--text-2);
+    color: var(--text);
     display: grid;
     place-items: center;
     cursor: pointer;
@@ -207,7 +211,6 @@
       background var(--dur-fast) var(--ease);
   }
   .window button:hover {
-    color: var(--text);
     background: var(--glass-light);
   }
   .window .close:hover {

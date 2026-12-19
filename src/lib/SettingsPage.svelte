@@ -10,7 +10,15 @@
   import SettingsView from './SettingsView.svelte';
   import SystemView from './SystemView.svelte';
   import { prefs, savePrefs } from './prefs.svelte';
-  import { getSettings, type Settings } from './settings';
+  import {
+    getSettings,
+    setTrackPerformance,
+    fpsAvailable,
+    listMonitors,
+    setGameMonitor,
+    type Settings,
+    type Monitor
+  } from './settings';
   import { epicReport, formatEpicReport, type EpicReport } from './games';
   import { setTracking, openDataDir } from './playtime';
   import { dur, ease, rise } from './motion';
@@ -78,6 +86,47 @@
     setTimeout(() => (copied = false), 1500);
   }
 
+  // Performance: FPS needs a Windows permission, checked when the General tab opens.
+  let fps = $state<boolean>();
+  $effect(() => {
+    if (tab === 'general' && fps === undefined) fpsAvailable().then((ok) => (fps = ok)).catch(() => (fps = false));
+  });
+  async function togglePerformance() {
+    if (!settings) return;
+    const on = !settings.trackPerformance;
+    await setTrackPerformance(on);
+    settings.trackPerformance = on;
+  }
+
+  // Display for new games.
+  let monitors = $state<Monitor[]>([]);
+  let monitorError = $state('');
+  $effect(() => {
+    if (tab === 'general') listMonitors().then((m) => (monitors = m)).catch(() => {});
+  });
+  const displayNumber = (id: string) => id.match(/(\d+)$/)?.[1] ?? '?';
+  const monitorOptions = $derived.by<[string, string][]>(() => {
+    const opts: [string, string][] = [['', 'Don’t move']];
+    for (const m of monitors) opts.push([m.id, `Display ${m.number}`]);
+    const saved = settings?.gameMonitor;
+    // A saved display that is unplugged right now stays visible instead of silently changing.
+    if (saved && !monitors.some((m) => m.id === saved)) opts.push([saved, `Display ${displayNumber(saved)} (not connected)`]);
+    return opts;
+  });
+  const monitorInfo = $derived(monitors.find((m) => m.id === settings?.gameMonitor));
+  async function pickMonitor(id: string) {
+    if (!settings) return;
+    const before = settings.gameMonitor;
+    monitorError = '';
+    settings.gameMonitor = id; // the chip moves right away
+    try {
+      await setGameMonitor(id);
+    } catch (e) {
+      settings.gameMonitor = before;
+      monitorError = String(e);
+    }
+  }
+
   async function toggleTracking() {
     if (!settings) return;
     const on = !settings.trackPlaytime;
@@ -131,6 +180,55 @@
           <button class="switch" role="switch" aria-checked={settings?.trackPlaytime ?? true} aria-label="Track playtime" disabled={!settings} onclick={toggleTracking}>
             <span></span>
           </button>
+        </div>
+
+        <div class="row">
+          <div>
+            <div class="title">Track performance</div>
+            <div class="desc">
+              Records average FPS, 1% lows, CPU and memory for every session. Shown in Activity and in the game info.
+              Needs playtime tracking.
+            </div>
+            {#if settings?.trackPerformance && settings.trackPlaytime}
+              {#if fps === false}
+                <div class="desc warn">
+                  FPS capture needs a Windows permission, so only CPU and memory are recorded. Either run Vertex as
+                  administrator, or add your account to the “Performance Log Users” group once (PowerShell as
+                  administrator, then sign out and in again):
+                </div>
+                <div class="desc mono small">Add-LocalGroupMember -SID S-1-5-32-559 -Member "$env:COMPUTERNAME\$env:USERNAME"</div>
+              {:else if fps}
+                <div class="desc small">FPS capture is available. It works for DirectX games; Vulkan and OpenGL games show no FPS.</div>
+              {/if}
+            {/if}
+          </div>
+          <button
+            class="switch"
+            role="switch"
+            aria-checked={(settings?.trackPerformance ?? true) && (settings?.trackPlaytime ?? true)}
+            aria-label="Track performance"
+            disabled={!settings || !settings.trackPlaytime}
+            onclick={togglePerformance}
+          >
+            <span></span>
+          </button>
+        </div>
+
+        <div class="row">
+          <div>
+            <div class="title">Open games on</div>
+            <div class="desc">
+              After “Play”, Vertex moves the game’s window to this display. Works for windowed and borderless games;
+              games in exclusive fullscreen choose their display themselves.
+            </div>
+            {#if monitorInfo}
+              <div class="desc small">
+                {monitorInfo.width} × {monitorInfo.height}{monitorInfo.primary ? ' · main display' : ''}
+              </div>
+            {/if}
+            {#if monitorError}<div class="desc warn">{monitorError}</div>{/if}
+          </div>
+          <Chips options={monitorOptions} bind:value={() => settings?.gameMonitor ?? '', pickMonitor} label="Display for games" />
         </div>
       </section>
     {:else if tab === 'steam'}
@@ -230,6 +328,9 @@
   .small {
     font-size: 11px;
     color: var(--text-3);
+  }
+  .warn {
+    color: var(--text);
   }
   .mono {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;

@@ -6,7 +6,7 @@
   import DailyBars from './DailyBars.svelte';
   import { playedAgo, formatPlaytime, storeName, type Game, type Store } from './games';
   import { openDetails } from './details.svelte';
-  import { perDay, perGame, lastDays, streaks, duration, dayKey, addDays, startOfToday, type Session } from './playtime';
+  import { perDay, perGame, lastDays, streaks, duration, dayKey, addDays, startOfToday, perfLine, type Session } from './playtime';
   import { rise, stagger } from './motion';
 
   // Playtime tracked by Vertex (sessions), plus Steam's "last played" for games before tracking started.
@@ -131,7 +131,10 @@
           {@const g = gameFor(s.gameId, s.title)}
           <button class="session" onclick={() => openDetails(g)} title="{s.title}: details">
             <GameIcon game={g} size={32} />
-            <span class="s-title">{s.title}</span>
+            <span class="s-main">
+              <span class="s-title">{s.title}</span>
+              {#if s.perf}<span class="s-perf">{perfLine(s.perf)}</span>{/if}
+            </span>
             <span class="s-time">{time(s.start)} – {s.live ? 'now' : time(s.end)}</span>
             <span class="s-dur">
               {#if s.live}<span class="dot" aria-hidden="true"></span>{/if}
@@ -344,6 +347,19 @@
   }
   .session:hover {
     background: var(--surface-1);
+  }
+  .s-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .s-perf {
+    font-size: 11px;
+    color: var(--text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .s-title {
     color: var(--text);

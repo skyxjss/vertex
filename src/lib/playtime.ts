@@ -2,6 +2,17 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { dummyGames } from './games';
 
+/** Performance of one session. FPS is missing when Windows gave Vertex no frame data (see Settings). */
+export interface Perf {
+  avgFps?: number;
+  /** FPS that 99 % of the frames reached. */
+  low1Fps?: number;
+  /** Share of the whole CPU, in percent. */
+  avgCpu: number;
+  avgRamMb: number;
+  peakRamMb: number;
+}
+
 /** One tracked play session (unix seconds). `live`: still running. */
 export interface Session {
   gameId: string;
@@ -9,6 +20,18 @@ export interface Session {
   start: number;
   end: number;
   live?: boolean;
+  perf?: Perf;
+}
+
+function dummyPerf(rand: () => number): Perf {
+  const fps = 55 + rand() * 90;
+  return {
+    avgFps: rand() > 0.15 ? Math.round(fps) : undefined,
+    low1Fps: Math.round(fps * (0.55 + rand() * 0.25)),
+    avgCpu: 8 + rand() * 35,
+    avgRamMb: Math.round(2500 + rand() * 6000),
+    peakRamMb: Math.round(9000 + rand() * 3000)
+  };
 }
 
 // Beispieldaten für den Browser: ein halbes Jahr mit zufälligen, aber festen Sitzungen.
@@ -27,12 +50,12 @@ function dummySessions(): Session[] {
     for (let i = 0; i < count && t < day + 86000; i++) {
       const g = games[Math.floor(rand() * rand() * games.length)];
       const len = (20 + rand() * 150) * 60;
-      out.push({ gameId: g.id, title: g.title, start: Math.round(t), end: Math.round(t + len) });
+      out.push({ gameId: g.id, title: g.title, start: Math.round(t), end: Math.round(t + len), perf: dummyPerf(rand) });
       t += len + rand() * 3 * 3600;
     }
   }
   const now = Date.now() / 1000;
-  out.push({ gameId: games[0].id, title: games[0].title, start: Math.round(now - 47 * 60), end: Math.round(now), live: true });
+  out.push({ gameId: games[0].id, title: games[0].title, start: Math.round(now - 47 * 60), end: Math.round(now), live: true, perf: dummyPerf(rand) });
   return out;
 }
 
@@ -139,4 +162,45 @@ export function duration(minutes: number) {
   const h = Math.floor(m / 60);
   const r = m % 60;
   return r ? `${h} h ${r} min` : `${h} h`;
+}
+
+// ---------- Performance ----------
+
+/** "5.2 GB", "820 MB" */
+export const ramText = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`);
+
+/** One line for a session, e.g. "112 fps · 1% low 81 · CPU 23% · 5.2 GB". Empty without data. */
+export function perfLine(p?: Perf) {
+  if (!p) return '';
+  const parts: string[] = [];
+  if (p.avgFps) parts.push(`${Math.round(p.avgFps)} fps`);
+  if (p.low1Fps) parts.push(`1% low ${Math.round(p.low1Fps)}`);
+  parts.push(`CPU ${Math.round(p.avgCpu)}%`, ramText(p.avgRamMb));
+  return parts.join(' · ');
+}
+
+/** Average over several sessions, each weighted by how long it lasted. `undefined` if none has data. */
+export function perfAverage(sessions: Session[]): (Perf & { sessions: number }) | undefined {
+  const withPerf = sessions.filter((s) => s.perf);
+  if (!withPerf.length) return undefined;
+  const weighted = (pick: (p: Perf) => number | undefined) => {
+    let sum = 0;
+    let weight = 0;
+    for (const s of withPerf) {
+      const v = pick(s.perf!);
+      if (v === undefined) continue;
+      const w = Math.max(1, s.end - s.start);
+      sum += v * w;
+      weight += w;
+    }
+    return weight ? sum / weight : undefined;
+  };
+  return {
+    avgFps: weighted((p) => p.avgFps),
+    low1Fps: weighted((p) => p.low1Fps),
+    avgCpu: weighted((p) => p.avgCpu) ?? 0,
+    avgRamMb: weighted((p) => p.avgRamMb) ?? 0,
+    peakRamMb: Math.max(...withPerf.map((s) => s.perf!.peakRamMb)),
+    sessions: withPerf.length
+  };
 }

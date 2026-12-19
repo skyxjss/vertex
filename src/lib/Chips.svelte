@@ -42,6 +42,7 @@
 <style>
   .chips {
     position: relative;
+    flex: none;
     display: inline-flex;
     gap: var(--space-half);
     padding: var(--space-half);
@@ -74,6 +75,7 @@
     color: var(--text-2);
     font-size: 13px;
     font-weight: 500;
+    white-space: nowrap;
     cursor: pointer;
     transition: color var(--dur-base) var(--ease);
   }

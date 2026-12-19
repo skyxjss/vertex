@@ -1,5 +1,7 @@
 mod custom;
+mod display;
 mod pad;
+mod perf;
 mod scanner;
 mod settings;
 mod steam_store;
@@ -56,6 +58,10 @@ struct SettingsView {
     has_steam_key: bool,
     steam_id: String,
     track_playtime: bool,
+    /// FPS, CPU und Arbeitsspeicher pro Sitzung mitschreiben.
+    track_performance: bool,
+    /// Gerätename des Bildschirms, auf dem Spiele erscheinen sollen; leer = nicht verschieben.
+    game_monitor: String,
     /// Ordner mit den Spielzeit-Daten (für "About").
     data_dir: String,
 }
@@ -67,6 +73,8 @@ fn get_settings(app: AppHandle) -> SettingsView {
         has_steam_key: !s.steam_api_key.is_empty(),
         steam_id: s.steam_id,
         track_playtime: s.track_playtime,
+        track_performance: s.track_performance,
+        game_monitor: s.game_monitor,
         data_dir: tracker::data_dir_path(&app).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
     }
 }
@@ -140,6 +148,39 @@ fn set_tracking(app: AppHandle, tracker: tauri::State<'_, tracker::Tracker>, ena
     Ok(())
 }
 
+/// FPS-, CPU- und RAM-Aufzeichnung pro Sitzung an- oder ausschalten.
+#[tauri::command]
+fn set_track_performance(app: AppHandle, tracker: tauri::State<'_, tracker::Tracker>, enabled: bool) -> Result<(), String> {
+    let mut s = settings::load(&app);
+    s.track_performance = enabled;
+    settings::save(&app, &s)?;
+    tracker.set_perf(enabled);
+    Ok(())
+}
+
+/// Kann Vertex FPS erfassen (Administrator oder Gruppe "Performance Log Users")?
+#[tauri::command]
+async fn fps_available() -> bool {
+    tauri::async_runtime::spawn_blocking(perf::fps_available).await.unwrap_or(false)
+}
+
+/// Angeschlossene Bildschirme.
+#[tauri::command]
+fn list_monitors() -> Vec<display::Monitor> {
+    display::list()
+}
+
+/// Bildschirm für neu gestartete Spiele; leer = nicht eingreifen.
+#[tauri::command]
+fn set_game_monitor(app: AppHandle, monitor: String) -> Result<(), String> {
+    if !monitor.is_empty() && !display::list().iter().any(|m| m.id == monitor) {
+        return Err("That display is not connected.".into());
+    }
+    let mut s = settings::load(&app);
+    s.game_monitor = monitor;
+    settings::save(&app, &s)
+}
+
 /// Öffnet den Ordner mit den Spielzeit-Daten im Explorer.
 #[tauri::command]
 fn open_data_dir(app: AppHandle) -> Result<(), String> {
@@ -150,8 +191,15 @@ fn open_data_dir(app: AppHandle) -> Result<(), String> {
 /// Startet ein Spiel über seinen Launcher (Steam oder Epic).
 #[tauri::command]
 fn launch_game(app: AppHandle, id: String) -> Result<(), String> {
+    start_game(&app, &id)?;
+    // Danach auf die Spielfenster warten und sie auf den gewählten Bildschirm setzen.
+    display::place_on_launch(app, id);
+    Ok(())
+}
+
+fn start_game(app: &AppHandle, id: &str) -> Result<(), String> {
     if id.starts_with("custom:") {
-        return custom::launch(&app, &id);
+        return custom::launch(app, id);
     }
     let url = if let Some(appid) = id.strip_prefix("steam:") {
         if appid.is_empty() || !appid.chars().all(|c| c.is_ascii_digit()) {
@@ -316,9 +364,9 @@ pub fn run() {
         .manage(tracker::Tracker::default())
         .setup(|app| {
             let handle = app.handle().clone();
-            let enabled = settings::load(&handle).track_playtime;
+            let s = settings::load(&handle);
             pad::start(handle.clone());
-            tracker::start(handle, enabled);
+            tracker::start(handle, s.track_playtime, s.track_performance);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -334,6 +382,10 @@ pub fn run() {
             launch_game,
             playtime_sessions,
             set_tracking,
+            set_track_performance,
+            fps_available,
+            list_monitors,
+            set_game_monitor,
             open_data_dir,
             steam_app_details,
             open_install_dir,

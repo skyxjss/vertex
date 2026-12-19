@@ -15,11 +15,21 @@ pub struct Settings {
     pub steam_id: String,
     /// Spielzeit lokal mitschreiben (Prozesse beobachten).
     pub track_playtime: bool,
+    /// Pro Sitzung FPS, CPU und Arbeitsspeicher mitschreiben (braucht `track_playtime`).
+    pub track_performance: bool,
+    /// Gerätename des Bildschirms (z. B. `\\.\DISPLAY2`), auf dem Spiele erscheinen sollen; leer = nicht verschieben.
+    pub game_monitor: String,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { steam_api_key: String::new(), steam_id: String::new(), track_playtime: true }
+        Self {
+            steam_api_key: String::new(),
+            steam_id: String::new(),
+            track_playtime: true,
+            track_performance: true,
+            game_monitor: String::new(),
+        }
     }
 }
 

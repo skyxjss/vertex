@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::perf::{self, Acc, Hist, Perf};
 use crate::scanner::Game;
 
 const TICK: Duration = Duration::from_secs(10);
@@ -34,6 +35,9 @@ pub struct Session {
     /// Läuft gerade noch (nur in Antworten, nie gespeichert).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub live: bool,
+    /// FPS, CPU und Arbeitsspeicher der Sitzung; fehlt bei älteren Sitzungen und bei ausgeschaltetem Tracking.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub perf: Option<Perf>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -41,6 +45,27 @@ struct Running {
     title: String,
     start: i64,
     last_seen: i64,
+    /// Laufende Leistungssummen; älteren `running.json` fehlt das Feld.
+    #[serde(default)]
+    perf: Acc,
+    /// Verteilung der Bildzeiten, nur im Speicher (für "1 % low"); nach einem Absturz weg.
+    #[serde(skip)]
+    hist: Hist,
+}
+
+impl Running {
+    fn summary(&self) -> Option<Perf> {
+        self.perf.summary(&self.hist)
+    }
+}
+
+/// Ein laufender Prozess aus der Prozessliste.
+struct Proc {
+    pid: u32,
+    exe: String,
+    /// CPU-Last in Prozent eines Kerns (kann über 100 liegen).
+    cpu: f32,
+    mem_bytes: u64,
 }
 
 struct Watched {
@@ -53,6 +78,8 @@ struct Watched {
 #[derive(Default)]
 struct State {
     enabled: bool,
+    /// FPS, CPU und RAM pro Sitzung mitschreiben.
+    perf: bool,
     games: Vec<Watched>,
     running: HashMap<String, Running>,
 }
@@ -105,7 +132,10 @@ fn recover(app: &AppHandle) {
     if let Ok(map) = serde_json::from_str::<HashMap<String, Running>>(&src) {
         let sessions: Vec<Session> = map
             .into_iter()
-            .map(|(id, r)| Session { game_id: id, title: r.title, start: r.start, end: r.last_seen, live: false })
+            .map(|(id, r)| {
+                let perf = r.summary();
+                Session { game_id: id, title: r.title, start: r.start, end: r.last_seen, live: false, perf }
+            })
             .collect();
         append(app, &sessions);
     }
@@ -128,6 +158,11 @@ fn watch_list(games: &[Game]) -> Vec<Watched> {
         .collect()
 }
 
+/// Liegt die .exe im (kleingeschriebenen, mit "\\" endenden) Ordner `dir`?
+fn in_dir(exe: &str, dir: &str) -> bool {
+    exe.replace('/', "\\").to_lowercase().starts_with(dir)
+}
+
 /// IDs der Spiele, aus deren Installationsordner gerade ein Prozess läuft.
 fn running_games(games: &[Watched], exes: &[String]) -> HashSet<String> {
     let exes: Vec<String> = exes.iter().map(|e| e.replace('/', "\\").to_lowercase()).collect();
@@ -148,6 +183,10 @@ impl Tracker {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).enabled = enabled;
     }
 
+    pub fn set_perf(&self, on: bool) {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).perf = on;
+    }
+
     /// Gespeicherte Sitzungen plus die gerade laufenden (live).
     pub fn sessions(&self, app: &AppHandle) -> Vec<Session> {
         let mut out: Vec<Session> = data_dir(app)
@@ -162,6 +201,7 @@ impl Tracker {
             start: r.start,
             end: t,
             live: true,
+            perf: r.summary(),
         }));
         out
     }
@@ -172,22 +212,28 @@ impl Tracker {
         let t = now();
         let mut changed = false;
 
-        let active: HashSet<String> = if state.enabled && !state.games.is_empty() {
+        let (active, procs): (HashSet<String>, Vec<Proc>) = if state.enabled && !state.games.is_empty() {
             sys.refresh_processes_specifics(
                 ProcessesToUpdate::All,
                 true,
-                ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet),
+                ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet).with_cpu().with_memory(),
             );
-            let exes: Vec<String> = sys
+            let procs: Vec<Proc> = sys
                 .processes()
-                .values()
-                .filter_map(|p| p.exe())
-                .map(|p| p.to_string_lossy().into_owned())
+                .iter()
+                .filter_map(|(pid, p)| {
+                    let exe = p.exe()?.to_string_lossy().into_owned();
+                    Some(Proc { pid: pid.as_u32(), exe, cpu: p.cpu_usage(), mem_bytes: p.memory() })
+                })
                 .collect();
-            running_games(&state.games, &exes)
+            let exes: Vec<String> = procs.iter().map(|p| p.exe.clone()).collect();
+            (running_games(&state.games, &exes), procs)
         } else {
-            HashSet::new()
+            (HashSet::new(), Vec::new())
         };
+
+        // FPS-Erfassung nur, solange ein Spiel läuft.
+        perf::want_fps(state.enabled && state.perf && !active.is_empty());
 
         // Beendete Sitzungen speichern.
         let ended: Vec<String> = state.running.keys().filter(|id| !active.contains(*id)).cloned().collect();
@@ -195,19 +241,41 @@ impl Tracker {
             let sessions: Vec<Session> = ended
                 .iter()
                 .filter_map(|id| state.running.remove(id).map(|r| (id, r)))
-                .map(|(id, r)| Session { game_id: id.clone(), title: r.title, start: r.start, end: t, live: false })
+                .map(|(id, r)| {
+                    let perf = r.summary();
+                    Session { game_id: id.clone(), title: r.title, start: r.start, end: t, live: false, perf }
+                })
                 .collect();
             append(app, &sessions);
             changed = true;
         }
 
         // Neue und weiterlaufende Sitzungen.
+        let State { games, running, perf: perf_on, .. } = &mut *state;
+        let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1) as f32;
         for id in &active {
-            match state.running.get_mut(id) {
-                Some(r) => r.last_seen = t,
+            match running.get_mut(id) {
+                Some(r) => {
+                    r.last_seen = t;
+                    // Beim ersten Durchlauf hat sysinfo noch keine CPU-Last: erst ab dem zweiten messen.
+                    if *perf_on && let Some(g) = games.iter().find(|g| &g.id == id) {
+                        let mine: Vec<&Proc> = procs.iter().filter(|p| in_dir(&p.exe, &g.dir)).collect();
+                        let cpu = mine.iter().map(|p| p.cpu).sum::<f32>() / cores;
+                        let ram_mb = mine.iter().map(|p| p.mem_bytes).sum::<u64>() as f64 / (1024.0 * 1024.0);
+                        r.perf.add_sample(cpu, ram_mb);
+                        let pids: Vec<u32> = mine.iter().map(|p| p.pid).collect();
+                        if let Some(f) = perf::take_frames(&pids) {
+                            r.perf.add_frames(&f, &mut r.hist);
+                        }
+                        changed = true;
+                    }
+                }
                 None => {
-                    let title = state.games.iter().find(|g| &g.id == id).map(|g| g.title.clone()).unwrap_or_default();
-                    state.running.insert(id.clone(), Running { title, start: t, last_seen: t });
+                    let title = games.iter().find(|g| &g.id == id).map(|g| g.title.clone()).unwrap_or_default();
+                    running.insert(
+                        id.clone(),
+                        Running { title, start: t, last_seen: t, perf: Acc::default(), hist: Hist::default() },
+                    );
                     changed = true;
                 }
             }
@@ -222,9 +290,11 @@ impl Tracker {
 }
 
 /// Startet den Hintergrund-Thread. `enabled` kommt aus den Einstellungen.
-pub fn start(app: AppHandle, enabled: bool) {
+pub fn start(app: AppHandle, enabled: bool, perf_on: bool) {
     recover(&app);
+    perf::cleanup();
     app.state::<Tracker>().set_enabled(enabled);
+    app.state::<Tracker>().set_perf(perf_on);
     thread::spawn(move || {
         let mut sys = System::new().ok();
         let mut ticks = 0u32;

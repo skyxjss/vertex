@@ -24,7 +24,7 @@
   import { favorites } from './favorites.svelte';
   import { editor, openEditor, library } from './details.svelte';
   import { trimmedLogo } from './trim';
-  import { duration, type Session } from './playtime';
+  import { duration, perfAverage, ramText, type Session } from './playtime';
   import { dur, ease } from './motion';
   import StopButton from './StopButton.svelte';
 
@@ -116,6 +116,7 @@
   const tracked = $derived(mine.reduce((a, s) => a + (s.end - s.start) / 60, 0));
   const lastSession = $derived(mine.reduce<Session | undefined>((a, s) => (!a || s.start > a.start ? s : a), undefined));
   const playing = $derived(mine.some((s) => s.live));
+  const perf = $derived(perfAverage(mine));
 
   const facts = $derived(
     (
@@ -123,6 +124,8 @@
         ['Playtime', game.playtimeMinutes ? formatPlaytime(game.playtimeMinutes) : ''],
         ['Tracked by Vertex', tracked >= 1 ? `${duration(tracked)} · ${mine.length} ${mine.length === 1 ? 'session' : 'sessions'}` : ''],
         ['Last played', game.lastPlayed ? playedAgo(game.lastPlayed) : ''],
+        ['Avg FPS', perf?.avgFps ? `${Math.round(perf.avgFps)}${perf.low1Fps ? ` · 1% low ${Math.round(perf.low1Fps)}` : ''}` : ''],
+        ['CPU · Memory', perf ? `${Math.round(perf.avgCpu)}% · ${ramText(perf.avgRamMb)} (peak ${ramText(perf.peakRamMb)})` : ''],
         ['Size', game.sizeBytes ? formatBytes(game.sizeBytes) : ''],
         ['Release', info?.release ?? ''],
         ['Developer', info?.developers.join(', ') ?? ''],

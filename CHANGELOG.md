@@ -2,6 +2,19 @@
 
 All notable changes to Vertex. Newest version first.
 
+## [0.3.0] – 2026-12-19
+
+### Performance tracking
+- **Every session now records its performance:** average FPS, 1% low FPS, average CPU load and memory (average and peak). It shows up under each session in Activity and as averages in the game info window.
+- **FPS needs a Windows permission.** Windows only lets administrators and members of the "Performance Log Users" group watch the frames a game draws (the same way PresentMon works). Without it, CPU and memory are still recorded and Settings explains how to enable FPS. It covers DirectX 9/10/11/12 games; Vulkan and OpenGL games show no FPS.
+- New option **Track performance** in Settings > General (needs playtime tracking). Data stays on your PC, next to the playtime data.
+
+### Display for games
+- New option **Open games on** in Settings > General: after "Play", Vertex moves the game's window to the chosen display. Works for windowed and borderless games (also for games that take a while to start). Games in exclusive fullscreen choose their display themselves.
+
+### Fixed
+- Chips (segmented buttons) no longer wrap their text when space is tight.
+
 ## [0.2.1] – 2026-12-10
 
 ### Changed

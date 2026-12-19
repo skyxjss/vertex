@@ -22,7 +22,7 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Wonach Prozesse des Spiels erkannt werden.
 #[derive(Debug, PartialEq)]
-enum Target {
+pub(crate) enum Target {
     /// Ordner mit abschließendem "\", kleingeschrieben.
     Dir(String),
     /// Vollständiger .exe-Pfad, kleingeschrieben.
@@ -33,7 +33,7 @@ fn norm(p: &str) -> String {
     p.replace('/', "\\").to_lowercase()
 }
 
-fn target_for(app: &AppHandle, id: &str) -> Result<Target, String> {
+pub(crate) fn target_for(app: &AppHandle, id: &str) -> Result<Target, String> {
     if id.starts_with("custom:") {
         let c = custom::list(app).into_iter().find(|c| c.id == id).ok_or("Game not found.")?;
         return Ok(Target::Exe(norm(&c.exe)));
@@ -64,7 +64,7 @@ fn dir_target(dir: &str) -> Option<Target> {
     Some(Target::Dir(d))
 }
 
-fn matches(target: &Target, exe: &str) -> bool {
+pub(crate) fn matches(target: &Target, exe: &str) -> bool {
     let exe = norm(exe);
     match target {
         Target::Dir(d) => exe.starts_with(d.as_str()),
